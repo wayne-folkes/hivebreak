@@ -1,8 +1,8 @@
 import { Scene } from 'three';
-import type { Mesh } from 'three';
+import type { Mesh, PlaneGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createBunkers, hitBunker } from '../game/bunkers';
-import { BUNKER_BODY, BUNKER_TOP, BUNKER_UNDER, BunkerView, bunkerPixels } from './bunkerview';
+import { BUNKER_BODY, BUNKER_TOP, BUNKER_UNDER, BunkerView, bunkerMask, bunkerPixels } from './bunkerview';
 
 const hexAt = (d: Uint8Array, i: number): number => (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
 const visible = (scene: Scene): number => scene.children.filter((c) => (c as Mesh).visible).length;
@@ -53,5 +53,48 @@ describe('BunkerView', () => {
     // A rebuilt set (new ids, version 0) is drawn afresh.
     view.update(createBunkers(() => 50));
     expect(visible(scene)).toBe(bunkers.length);
+  });
+});
+
+describe('bunkerMask (cel)', () => {
+  it('marks solid cells 255 and gone cells 0, inside an empty one-cell border', () => {
+    const [b] = createBunkers(() => 1);
+    const w = b.width + 2;
+    const out = new Uint8Array(w * (b.height + 2)).fill(7);
+    bunkerMask(b, out);
+    const at = (col: number, row: number) => (row + 1) * w + col + 1;
+    expect(out[at(0, 0)]).toBe(255);
+    expect(out[at(10, 0)]).toBe(0);
+    expect(out[at(10, 9)]).toBe(255);
+    // The border, all round.
+    for (let col = -1; col <= b.width; col++) {
+      expect(out[at(col, -1)]).toBe(0);
+      expect(out[at(col, b.height)]).toBe(0);
+    }
+    for (let row = -1; row <= b.height; row++) {
+      expect(out[at(-1, row)]).toBe(0);
+      expect(out[at(b.width, row)]).toBe(0);
+    }
+  });
+});
+
+describe('BunkerView (cel)', () => {
+  it('draws a bordered quad centred on the bunker and uploads only on change', () => {
+    const scene = new Scene();
+    const view = new BunkerView(scene, 'cel');
+    const bunkers = createBunkers(() => 1);
+    view.update(bunkers);
+    expect(view.uploads).toBe(bunkers.length);
+    const quad = scene.children[0] as Mesh;
+    expect(quad.position.x).toBe(bunkers[0].x + bunkers[0].width / 2);
+    expect(quad.position.y).toBe(bunkers[0].y + bunkers[0].height / 2);
+    const size = (quad.geometry as PlaneGeometry).parameters;
+    expect(size.width).toBe(bunkers[0].width + 2);
+    expect(size.height).toBe(bunkers[0].height + 2);
+    view.update(bunkers);
+    expect(view.uploads).toBe(bunkers.length);
+    hitBunker(bunkers, { x: bunkers[0].x + 10, y: bunkers[0].y + 5, halfWidth: 1, halfHeight: 3 }, 'below');
+    view.update(bunkers);
+    expect(view.uploads).toBe(bunkers.length + 1);
   });
 });

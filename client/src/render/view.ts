@@ -24,6 +24,8 @@ import { WARP_SECONDS } from '../game/sector3';
 import { WAVES } from '../game/waves';
 import type { Alien, AlienKind, BossKind, BossState, PlayerState, PowerUpKind, RunEvent, RunState, Shot, ShipId } from '../game/types';
 import { AcidView } from './acidview';
+import type { ArtStyle } from './artstyle';
+import { CelPost, Starbursts } from './cel';
 import { ArcView } from './arcs';
 import { BeamView } from './beams';
 import { BossBeamView, rayToFieldEdge } from './bossbeams';
@@ -55,6 +57,27 @@ import { WARP_GHOST_SECONDS, ghostScale, warpProgress, warpScale, warpTint } fro
 
 /** Snap the finished picture to the fixed palette and add the glow. Off draws the scene as is. */
 export const PALETTE_PASS = true;
+/** Cel-shaded: the highest device pixel ratio drawn at. */
+const CEL_MAX_PIXEL_RATIO = 2;
+/** Cel-shaded: a star's size, in art pixels. */
+const CEL_STAR_SIZE = 0.9;
+
+/**
+ * The playfield's fit for the cel look: as big as the window allows, at any scale (the pixel art
+ * keeps to whole multiples of the art resolution, which can leave wide margins).
+ */
+function smoothFit(viewWidth: number, viewHeight: number, dpr: number): Fit {
+  const scale = Math.min((viewWidth * dpr) / FIELD_WIDTH, (viewHeight * dpr) / FIELD_HEIGHT);
+  const width = (FIELD_WIDTH * scale) / dpr;
+  const height = (FIELD_HEIGHT * scale) / dpr;
+  return {
+    scale,
+    width,
+    height,
+    left: (viewWidth - width) / 2,
+    top: viewWidth / viewHeight < FIELD_WIDTH / FIELD_HEIGHT ? 0 : (viewHeight - height) / 2,
+  };
+}
 
 /** Longest frame the animation clock advances by, so a stalled tab doesn't leap. */
 const MAX_FRAME_DT = 0.1;
@@ -228,13 +251,17 @@ export class GameView {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera: OrthographicCamera = createTiltCamera();
-  private readonly stars = new Starfield();
+  readonly style: ArtStyle;
+  private readonly stars: Starfield;
   private readonly effects: Effects;
   private readonly beams: BeamView;
   private readonly stun: StunMarkers;
   private readonly arcs: ArcView;
   private wellView: WellView | null = null;
-  private readonly pass = PALETTE_PASS ? new PalettePass() : null;
+  private readonly pass: PalettePass | null;
+  /** Cel-shaded only: the full-resolution frame with its ink pass, and the comic starbursts. */
+  private readonly post: CelPost | null = null;
+  private readonly bursts: Starbursts | null = null;
   private readonly kit = new ModelKit();
   private fitNow: Fit;
 
@@ -323,21 +350,40 @@ export class GameView {
   private readonly shake = { x: 0, y: 0 };
   private readonly facing = new Map<number, number>();
 
-  constructor(host: HTMLElement) {
-    // No antialiasing and a pixel ratio of 1: the canvas is the art resolution, and CSS scales it up.
+  /**
+   * `style` picks the art style for this view's whole life; to change it, build a new view (see
+   * `dispose`). The pixel art draws at the art resolution with the palette pass; cel-shaded draws
+   * at the screen's full resolution through its ink pass.
+   */
+  constructor(host: HTMLElement, style: ArtStyle = 'pixel') {
+    this.style = style;
+    const cel = style === 'cel';
+    // No antialiasing on the canvas: the pixel art is drawn at the art resolution and CSS scales it
+    // up, and the cel frame is multisampled in its own render target.
     this.renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(FIELD_WIDTH, FIELD_HEIGHT, false);
     this.renderer.autoClear = false;
     this.renderer.setClearColor(new Color(BG_COLOR), 1);
     host.appendChild(this.renderer.domElement);
+    this.stars = new Starfield(style);
+    this.pass = PALETTE_PASS && !cel ? new PalettePass() : null;
+    if (cel) {
+      this.post = new CelPost(this.renderer, [
+        { scene: this.stars.scene, camera: this.stars.camera },
+        { scene: this.scene, camera: this.camera },
+      ]);
+      this.bursts = new Starbursts(this.scene);
+      // A brighter key light, so the two-step ramp splits each form into a clear lit and shadow side.
+      this.sun.intensity = 3;
+    }
 
     this.scene.add(this.hemi);
     this.scene.add(new AmbientLight(0xffffff, 0.15));
     this.sun.position.set(-2, 3, 4);
     this.scene.add(this.sun);
     this.effects = new Effects(this.scene);
-    this.bunkers = new BunkerView(this.scene);
+    this.bunkers = new BunkerView(this.scene, style);
     this.bossBeams = new BossBeamView(this.scene, this.effects);
     this.beams = new BeamView(this.scene, this.effects);
     this.stun = new StunMarkers(this.scene);
@@ -352,9 +398,14 @@ export class GameView {
     return this.fitNow;
   }
 
+  /** The canvas this view draws into. */
+  get canvas(): HTMLCanvasElement {
+    return this.renderer.domElement;
+  }
+
   /** Loads the models. Call once before the first `render`. */
   async load(): Promise<void> {
-    await this.kit.load(import.meta.env.BASE_URL);
+    await this.kit.load(import.meta.env.BASE_URL, this.style);
     const make = (name: ModelName) => () => this.kit.create(name);
     this.alienViews = {
       drone: new ViewPool(this.scene, make('drone')),
@@ -486,14 +537,31 @@ export class GameView {
 
   /** Sizes the canvas to the window. Call on resize. */
   layout(): Fit {
-    const fit = fitPlayfield(window.innerWidth, window.innerHeight, window.devicePixelRatio);
+    const dpr = window.devicePixelRatio || 1;
+    const fit = this.post ? smoothFit(window.innerWidth, window.innerHeight, dpr) : fitPlayfield(window.innerWidth, window.innerHeight, dpr);
     const style = this.renderer.domElement.style;
     style.width = `${fit.width}px`;
     style.height = `${fit.height}px`;
     style.left = `${fit.left}px`;
     style.top = `${fit.top}px`;
+    if (this.post) {
+      // Full resolution, capped at twice CSS pixels: past that the ink pass costs more than it shows.
+      const ratio = Math.min(dpr, CEL_MAX_PIXEL_RATIO);
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(fit.width, fit.height, false);
+      this.post.setSize(fit.width, fit.height, ratio);
+      this.stars.setScreenSize((fit.width / FIELD_WIDTH) * CEL_STAR_SIZE, fit.height * ratio);
+    }
     this.fitNow = fit;
     return fit;
+  }
+
+  /** Releases the canvas and its WebGL context, for when a view of another style takes over. */
+  dispose(): void {
+    this.post?.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
   }
 
   /** Forgets all remembered positions and effects, e.g. when a new run starts. */
@@ -505,6 +573,7 @@ export class GameView {
     this.bossTrack.clear();
     this.facing.clear();
     this.effects.clear();
+    this.bursts?.clear();
     this.beams.clear();
     this.stun.clear();
     this.arcs.clear();
@@ -573,6 +642,7 @@ export class GameView {
 
     for (const e of events) this.playEvent(run, e);
     this.effects.update(dt);
+    this.bursts?.update(dt);
     this.arcs.update(dt);
     this.wellView?.update(run.well, dt, this.time);
     this.bossShieldFlash = Math.max(0, this.bossShieldFlash - dt);
@@ -602,6 +672,10 @@ export class GameView {
   }
 
   private draw(): void {
+    if (this.post) {
+      this.post.render();
+      return;
+    }
     const r = this.renderer;
     r.setRenderTarget(this.pass ? this.pass.target : null);
     r.clear(true, true, false);
@@ -656,6 +730,7 @@ export class GameView {
   }
 
   private playEvent(run: RunState, e: RunEvent): void {
+    if (this.bursts) this.popBurst(e);
     switch (e.type) {
       case 'alienKilled':
         this.effects.explode(e.x, e.y, e.kind);
@@ -858,6 +933,15 @@ export class GameView {
       default:
         break;
     }
+  }
+
+  /** Cel-shaded: a comic starburst for a kill or a boss hit, sized to the blow. */
+  private popBurst(e: RunEvent): void {
+    const bursts = this.bursts!;
+    if (e.type === 'alienKilled') bursts.pop(e.x, e.y, 9);
+    else if (e.type === 'bossPartDestroyed') bursts.pop(e.x, e.y, 18, 0.45);
+    else if (e.type === 'bossPartHit') bursts.pop(e.x, e.y, 4, 0.12);
+    else if (e.type === 'bossKilled') bursts.pop(e.x, e.y, 46, 0.8);
   }
 
   private playSpecial(special: string, x: number, y: number): void {

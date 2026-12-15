@@ -16,11 +16,14 @@ import {
 import type { Material, MeshStandardMaterial, Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { ShipId } from '../game/types';
+import type { ArtStyle } from './artstyle';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Loads the Blender models and gives them the pixel look: toon (stepped) shading, an unlit
-// look for the glowing parts, and a dark outline built as an inverted hull (a slightly fattened
-// copy of each part, drawn back faces only, so it peeks out around the edge).
+// Loads the Blender models and gives them their art style's look: toon (stepped) shading, an
+// unlit look for the glowing parts, and a dark outline built as an inverted hull (a slightly
+// fattened copy of each part, drawn back faces only, so it peeks out around the edge). The pixel
+// art uses three light levels and a thin outline; cel-shaded uses two, a little more saturation
+// and a heavier ink line.
 
 export type ModelName =
   | 'player'
@@ -108,8 +111,16 @@ const OUTLINE_THICKNESS = 0.8;
 const OUTLINE_COLOR = 0x07040f;
 /** The three light levels of the toon ramp, dark to bright. */
 const TOON_STEPS = [74, 158, 255];
+/** Cel-shaded: a heavier ink line, nearly black. */
+const CEL_OUTLINE_THICKNESS = 1;
+const CEL_OUTLINE_COLOR = 0x050308;
+/** Cel-shaded: two hard light levels, shadow and lit. */
+const CEL_STEPS = [110, 255];
+/** Cel-shaded: how much more saturated the models' colours are than the pixel art's. */
+const CEL_SATURATION = 1.25;
 
 const outlineMaterial = new MeshBasicMaterial({ color: OUTLINE_COLOR, side: BackSide });
+const celOutlineMaterial = new MeshBasicMaterial({ color: CEL_OUTLINE_COLOR, side: BackSide });
 const flashMaterial = new MeshBasicMaterial({ color: 0xffffff });
 /** What a destroyed boss part is drawn as: a dark, dead hulk. */
 const wreckMaterial = new MeshBasicMaterial({ color: 0x1b1530 });
@@ -140,21 +151,29 @@ export function warpColor(source: Color, out: Color): Color {
   return out.copy(TEAL).multiplyScalar(0.35 + 0.8 * Math.min(1, grey * 1.6));
 }
 
-function toonGradient(): DataTexture {
-  const tex = new DataTexture(new Uint8Array(TOON_STEPS), TOON_STEPS.length, 1, RedFormat);
+function toonGradient(steps: readonly number[]): DataTexture {
+  const tex = new DataTexture(new Uint8Array(steps), steps.length, 1, RedFormat);
   tex.minFilter = tex.magFilter = NearestFilter;
   tex.generateMipmaps = false;
   tex.needsUpdate = true;
   return tex;
 }
-const gradientMap = toonGradient();
+const gradientMap = toonGradient(TOON_STEPS);
+const celGradientMap = toonGradient(CEL_STEPS);
+
+/** A colour with its saturation scaled (HSL), for the cel look's livelier colours. */
+export function saturate(source: Color, amount: number): Color {
+  const hsl = { h: 0, s: 0, l: 0 };
+  source.getHSL(hsl);
+  return new Color().setHSL(hsl.h, Math.min(1, hsl.s * amount), hsl.l);
+}
 
 /**
  * A fattened copy of a mesh's geometry. The models are flat-shaded (every face has its own
  * vertices), so pushing vertices along their own normals would tear the shell apart; the
  * vertices are welded first and given smooth normals, then pushed out.
  */
-function outlineGeometry(source: BufferGeometry): BufferGeometry {
+function outlineGeometry(source: BufferGeometry, thickness: number): BufferGeometry {
   const bare = new BufferGeometry();
   bare.setAttribute('position', source.getAttribute('position').clone());
   if (source.index) bare.setIndex(source.index.clone());
@@ -164,16 +183,19 @@ function outlineGeometry(source: BufferGeometry): BufferGeometry {
   const nor = welded.getAttribute('normal');
   const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
-    out[i * 3] = pos.getX(i) + nor.getX(i) * OUTLINE_THICKNESS;
-    out[i * 3 + 1] = pos.getY(i) + nor.getY(i) * OUTLINE_THICKNESS;
-    out[i * 3 + 2] = pos.getZ(i) + nor.getZ(i) * OUTLINE_THICKNESS;
+    out[i * 3] = pos.getX(i) + nor.getX(i) * thickness;
+    out[i * 3 + 1] = pos.getY(i) + nor.getY(i) * thickness;
+    out[i * 3 + 2] = pos.getZ(i) + nor.getZ(i) * thickness;
   }
   welded.setAttribute('position', new Float32BufferAttribute(out, 3));
   return welded;
 }
 
 /** Swaps a model's Blender materials for toon / unlit ones by role and adds outlines. */
-function stylize(root: Object3D): void {
+function stylize(root: Object3D, style: ArtStyle): void {
+  const cel = style === 'cel';
+  const ramp = cel ? celGradientMap : gradientMap;
+  const own = (colour: Color): Color => (cel ? saturate(colour, CEL_SATURATION) : colour.clone());
   const meshes: Mesh[] = [];
   root.traverse((o) => {
     if ((o as Mesh).isMesh) meshes.push(o as Mesh);
@@ -185,23 +207,26 @@ function stylize(root: Object3D): void {
     let material = swapped.get(source);
     if (!material) {
       material = glows
-        ? new MeshBasicMaterial({ color: source.color.clone() })
-        : new MeshToonMaterial({ color: source.color.clone(), gradientMap });
+        ? new MeshBasicMaterial({ color: own(source.color) })
+        : new MeshToonMaterial({ color: own(source.color), gradientMap: ramp });
       swapped.set(source, material);
     }
     mesh.material = material;
     if (!looksOf.has(material)) {
       const make = (colour: Color): Material =>
-        glows ? new MeshBasicMaterial({ color: colour }) : new MeshToonMaterial({ color: colour, gradientMap });
+        glows ? new MeshBasicMaterial({ color: colour }) : new MeshToonMaterial({ color: colour, gradientMap: ramp });
+      const base = own(source.color);
       looksOf.set(material, [
         material,
-        make(coolColor(source.color, new Color())),
-        make(frozenColor(source.color, new Color())),
-        make(warpColor(source.color, new Color())),
+        make(coolColor(base, new Color())),
+        make(frozenColor(base, new Color())),
+        make(warpColor(base, new Color())),
       ]);
     }
     if (!glows) {
-      const outline = new Mesh(outlineGeometry(mesh.geometry), outlineMaterial);
+      const outline = cel
+        ? new Mesh(outlineGeometry(mesh.geometry, CEL_OUTLINE_THICKNESS), celOutlineMaterial)
+        : new Mesh(outlineGeometry(mesh.geometry, OUTLINE_THICKNESS), outlineMaterial);
       outline.name = 'outline';
       mesh.add(outline);
     }
@@ -302,7 +327,8 @@ export class ModelKit {
   hullCentreY = 0;
   private readonly hullCentres = new Map<ModelName, number>();
 
-  async load(baseUrl: string): Promise<void> {
+  /** Loads every model, styled for `style` (the pixel art unless told otherwise). */
+  async load(baseUrl: string, style: ArtStyle = 'pixel'): Promise<void> {
     const loader = new GLTFLoader();
     await Promise.all(
       Object.entries(FILES).map(async ([file, names]) => {
@@ -316,7 +342,7 @@ export class ModelKit {
             this.hullCentres.set(name, centre);
             if (name === 'player') this.hullCentreY = centre;
           }
-          stylize(node);
+          stylize(node, style);
           this.templates.set(name, node);
         }
       }),

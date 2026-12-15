@@ -1977,3 +1977,15 @@ kbd {
 .hud-boss[data-kind='hiveQueen'] {
   --boss-tint: #e85aa8;
 }
+
+/* Cel-shaded (the default art style): the canvas is drawn at full resolution, so no pixel snapping,
+   and the HUD text gets a hard ink outline and drop, like comic lettering. The pixel art keeps the
+   look above. */
+[data-art='cel'] #app canvas {
+  image-rendering: auto;
+}
+
+[data-art='cel'] .hud,
+[data-art='cel'] .hud * {
+  text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+}

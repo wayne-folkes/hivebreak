@@ -1,7 +1,10 @@
 import { importCode } from '../game/progress';
+import { ART_STYLES, ART_STYLE_NAMES } from '../render/artstyle';
+import type { ArtStyle } from '../render/artstyle';
 import { byId, MenuCard } from './card';
 
-// Sound on or off and its volume, music on or off and its volume, erasing the saved records, and
+// Sound on or off and its volume, music on or off and its volume, the art style (Graphics: cel-
+// shaded or pixel art, cycled by its button and applied at once), erasing the saved records, and
 // backing up or restoring the unlock progress (each asks first, inside the card). The card keeps
 // no sound, music or progress state of its own: it reads and writes through these callbacks.
 //
@@ -12,7 +15,7 @@ import { byId, MenuCard } from './card';
 // move on, and Enter in the restore field presses Restore.
 //
 // main.ts: `new SettingsCard({ getSound, setSound, getVolume, setVolume, getMusic, setMusic,
-// getMusicVolume, setMusicVolume, resetRecords, exportProgress: () => exportCode(progress),
+// getMusicVolume, setMusicVolume, getArtStyle, setArtStyle, resetRecords, exportProgress: () => exportCode(progress),
 // importProgress: code => { const p = importCode(code); if (!p) return false; progress = p;
 // saveProgress(storage, p); return true; } }, onBack)`; `show()` from the title and from the
 // pause menu (it reads the current values each time, so a mute from the HUD shows up);
@@ -30,6 +33,10 @@ export interface SettingsOptions {
   /** Music volume from 0 (silent) to 1 (full). The slider shows it as 0 to 100. */
   getMusicVolume(): number;
   setMusicVolume(volume: number): void;
+  /** The art style the game is drawn in. */
+  getArtStyle(): ArtStyle;
+  /** Switches the art style (applied at once and saved). */
+  setArtStyle(style: ArtStyle): void;
   /** Erases the saved records. */
   resetRecords(): void;
   /** The progress as a backup code (exportCode of the current progress). */
@@ -56,6 +63,7 @@ export class SettingsCard extends MenuCard {
   private readonly musicButton = byId<HTMLButtonElement>('settings-music');
   private readonly musicVolume = byId<HTMLInputElement>('settings-music-volume');
   private readonly musicVolumeValue = byId('settings-music-volume-value');
+  private readonly artButton = byId<HTMLButtonElement>('settings-art');
   private readonly resetButton = byId<HTMLButtonElement>('settings-reset');
   private readonly cancelButton = byId<HTMLButtonElement>('settings-reset-no');
   private readonly note = byId('settings-note');
@@ -93,6 +101,11 @@ export class SettingsCard extends MenuCard {
     this.musicVolume.addEventListener('input', () => {
       this.options.setMusicVolume(Number(this.musicVolume.value) / 100);
       this.syncMusicVolume();
+    });
+    this.artButton.addEventListener('click', () => {
+      const now = ART_STYLES.indexOf(this.options.getArtStyle());
+      this.options.setArtStyle(ART_STYLES[(now + 1) % ART_STYLES.length]);
+      this.syncArt();
     });
     this.resetButton.addEventListener('click', () => this.ask('reset', this.resetButton));
     this.cancelButton.addEventListener('click', () => this.ask(null));
@@ -153,6 +166,7 @@ export class SettingsCard extends MenuCard {
     this.syncMusic();
     this.musicVolume.value = String(Math.round(this.options.getMusicVolume() * 100));
     this.syncMusicVolume();
+    this.syncArt();
     this.note.hidden = true;
     this.main.hidden = false;
     this.confirmBox.hidden = true;
@@ -191,6 +205,10 @@ export class SettingsCard extends MenuCard {
 
   private syncMusicVolume(): void {
     this.musicVolumeValue.textContent = `${this.musicVolume.value}%`;
+  }
+
+  private syncArt(): void {
+    this.artButton.textContent = `Graphics: ${ART_STYLE_NAMES[this.options.getArtStyle()]}`;
   }
 
   private say(text: string): void {

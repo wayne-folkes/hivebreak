@@ -15,12 +15,17 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { FIELD_HEIGHT, FIELD_WIDTH } from '../game/playfield';
+import type { ArtStyle } from './artstyle';
+import { CelSky, starDot } from './cel';
 import { BLOBS3, BLOBS4, NEBULA3_LEVELS, NEBULA4_LEVELS, NEBULA_BLOCK, buildNebula } from './nebula';
 
 // The starfield: single-pixel stars in three layers that drift down at different speeds, which
 // reads as depth. It has its own flat (untilted) camera and is drawn first, behind everything,
 // along with the background colour (a quad, since clearing a render target to a colour comes out
 // wrong when the target stores sRGB).
+//
+// Cel-shaded swaps the flat sky and the pixel nebulae for one halftone cloud sky (CelSky), coloured
+// from the same sector blend and tint, and draws the stars as round dots sized to the screen.
 
 interface Layer {
   count: number;
@@ -98,8 +103,10 @@ export class Starfield {
   private tintSky = new Color(SKY);
   /** How much of sector 3's nebula shows (before its slow breathing). */
   private nebulaAcidOpacity = 0;
+  private readonly pointsMaterial: PointsMaterial;
+  private readonly celSky: CelSky | null;
 
-  constructor() {
+  constructor(style: ArtStyle = 'pixel') {
     this.camera.position.z = 5;
     this.skyMaterial = new MeshBasicMaterial({ color: SKY, depthWrite: false });
     const sky = new Mesh(new PlaneGeometry(FIELD_WIDTH, FIELD_HEIGHT), this.skyMaterial);
@@ -151,9 +158,19 @@ export class Starfield {
     }
     this.geometry.setAttribute('position', new BufferAttribute(this.positions, 3));
     this.geometry.setAttribute('color', new BufferAttribute(this.colors, 3));
-    const points = new Points(this.geometry, new PointsMaterial({ size: 1, sizeAttenuation: false, vertexColors: true }));
+    this.pointsMaterial = new PointsMaterial({ size: 1, sizeAttenuation: false, vertexColors: true });
+    const points = new Points(this.geometry, this.pointsMaterial);
     points.frustumCulled = false;
     this.scene.add(points);
+    this.celSky = style === 'cel' ? new CelSky() : null;
+    if (this.celSky) {
+      sky.visible = false;
+      this.scene.add(this.celSky.mesh);
+      this.pointsMaterial.map = starDot();
+      this.pointsMaterial.alphaTest = 0.2;
+      this.pointsMaterial.transparent = true;
+    }
+    this.setSector(0);
     this.update(0);
   }
 
@@ -189,6 +206,13 @@ export class Starfield {
 
   private applySky(): void {
     this.skyMaterial.color.copy(this.skyBase).lerp(this.tintSky, this.tintAmount);
+    this.celSky?.setColours(sectorWeights(this.sectorBlend, this.weights), this.tintSky.getHex(), this.tintAmount);
+  }
+
+  /** Cel-shaded: the stars' size in CSS pixels, and the sky's halftone scale, for a canvas this tall in device pixels. */
+  setScreenSize(starSize: number, deviceHeight: number): void {
+    this.pointsMaterial.size = starSize;
+    this.celSky?.setSize(deviceHeight);
   }
 
   /**
@@ -206,12 +230,14 @@ export class Starfield {
       this.skyColor.b * w[0] + this.skyRed.b * w[1] + this.skyAcid.b * w[2] + this.skyRoyal.b * w[3],
     );
     this.applySky();
+    // The cel sky has clouds of its own, so the pixel nebulae stay hidden.
+    const nebulae = this.celSky === null;
     (this.nebula.material as MeshBasicMaterial).opacity = w[1];
-    this.nebula.visible = w[1] > 0.01;
+    this.nebula.visible = nebulae && w[1] > 0.01;
     this.nebulaAcidOpacity = w[2];
-    this.nebula3.visible = w[2] > 0.01;
+    this.nebula3.visible = nebulae && w[2] > 0.01;
     (this.nebula4.material as MeshBasicMaterial).opacity = w[3];
-    this.nebula4.visible = w[3] > 0.01;
+    this.nebula4.visible = nebulae && w[3] > 0.01;
   }
 
   /** Moves the stars to where they are `time` seconds into the run. */
@@ -220,6 +246,7 @@ export class Starfield {
     const col = this.colors;
     const tint = this.tintAmount * 0.7;
     const w = sectorWeights(this.sectorBlend, this.weights);
+    this.celSky?.update(time);
     // Sector 3's cloud breathes, slowly and only a little, so the acid sky feels alive.
     if (this.nebula3.visible) (this.nebula3.material as MeshBasicMaterial).opacity = this.nebulaAcidOpacity * (0.92 + 0.08 * Math.sin(time * 0.9));
     for (let i = 0; i < this.total; i++) {

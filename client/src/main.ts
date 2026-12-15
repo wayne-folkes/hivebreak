@@ -37,6 +37,8 @@ import { stackCount } from './game/upgrades';
 import { WAVES } from './game/waves';
 import { Music } from './music/music';
 import { GameView } from './render/view';
+import { devArtStyle, loadArtStyle, saveArtStyle } from './render/artstyle';
+import type { ArtStyle } from './render/artstyle';
 import {
   Banner,
   GameOverCard,
@@ -105,7 +107,48 @@ const storage = safeStorage();
 const sound = new Sound(loadSoundSettings(storage));
 const music = new Music(loadMusicSettings(storage));
 music.soundOn = sound.enabled;
-const view = new GameView(document.getElementById('app')!);
+const viewHost = document.getElementById('app')!;
+// Cel-shaded unless the player picked the pixel art in Settings (dev builds: `?style=` overrides).
+let view = new GameView(viewHost, devArtStyle(location.search) ?? loadArtStyle(storage));
+document.documentElement.dataset.art = view.style;
+/** The style being switched to, while its view loads; null when no switch is under way. */
+let artPending: ArtStyle | null = null;
+
+/**
+ * Switches the art style at once, mid-run too: a view of the new style loads its models, takes
+ * over the run's positions, and the old view releases its canvas. Effects in flight are dropped;
+ * the run itself is untouched. The choice is saved even if the new view fails to load.
+ */
+async function setArtStyle(style: ArtStyle): Promise<void> {
+  saveArtStyle(storage, style);
+  if ((artPending ?? view.style) === style) return;
+  artPending = style;
+  const next = new GameView(viewHost, style);
+  // Hidden while it loads, so the old view keeps drawing underneath until the swap.
+  next.canvas.style.visibility = 'hidden';
+  try {
+    await next.load();
+  } catch (error) {
+    console.error(error);
+    next.dispose();
+    if (artPending === style) artPending = null;
+    return;
+  }
+  // A later switch has taken over while this one loaded.
+  if (artPending !== style) {
+    next.dispose();
+    return;
+  }
+  artPending = null;
+  next.reset();
+  next.stepped(run);
+  const old = view;
+  view = next;
+  next.canvas.style.visibility = '';
+  old.dispose();
+  document.documentElement.dataset.art = style;
+  layout();
+}
 
 const keyboard = new Keyboard();
 const gamepad = new GamepadInput();
@@ -505,6 +548,8 @@ const settingsCard = new SettingsCard(
       storage.setItem(RUSH_RECORDS_KEY, '[]');
       hud.setBest(0);
     },
+    getArtStyle: () => artPending ?? view.style,
+    setArtStyle: (style) => void setArtStyle(style),
     exportProgress: () => exportCode(progress),
     // From the pause menu the run in progress keeps its upgrade pool and record; the next run
     // uses the restored progress.
