@@ -302,6 +302,17 @@ export function partsFor(event: RunEvent): Part[] {
     case 'reinforcements':
       // A rising three-note horn call from above.
       return arpeggio([392, 523, 659], 0.08, 'sawtooth', 0.07, 2);
+    case 'queenShuffle':
+      // The mirror court shifting: a glassy shimmer sliding down (and back up when the images merge).
+      return event.decoys.length > 0 ? [tone(1760, 0.22, 'sine', 0.05, 880), tone(2217, 0.18, 'sine', 0.03, 1100, 0.04)] : arpeggio([880, 1320, 1760], 0.06, 'sine', 0.05);
+    case 'mirageHit':
+      // A shot passing through a false image: a hollow, airy ping.
+      return [tone(1320, 0.07, 'sine', 0.035, 1500)];
+    case 'wyrmDive':
+      // The mark: a rising rattle as the Wyrm rears; the strike: a heavy falling crunch.
+      return event.state === 'mark'
+        ? [tone(220, 0.5, 'sawtooth', 0.05, 440), { kind: 'noise', from: 800, to: 2400, dur: 0.4, filter: 'bandpass', q: 3, vol: 0.03 }]
+        : [tone(160, 0.35, 'square', 0.1, 50), { kind: 'noise', from: 1200, to: 150, dur: 0.3, filter: 'lowpass', q: 0.8, vol: 0.1 }];
     case 'rushBonus':
       // A bright run up for beating a boss under par.
       return arpeggio([784, 988, 1175, 1568], 0.06, 'square', 0.1, 3);

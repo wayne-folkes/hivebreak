@@ -1,7 +1,9 @@
 import type { Fit } from '../game/playfield';
 import { LEGACY_RECORD_WAVES } from '../game/records';
 import type { RunRecord } from '../game/records';
+import { LEGACY_RUSH_BOSSES } from '../game/rushrecords';
 import type { RushRecord } from '../game/rushrecords';
+import { RUSH_BOSSES } from '../game/run';
 import type { SourceKind } from '../game/controls';
 import type { ActivePowerUp, BossKind, PowerUpKind, Rarity, RunPhase, Sector, ShipDef, SpecialId, SynergyId, UpgradeId } from '../game/types';
 import type { Unlock } from '../game/progress';
@@ -206,6 +208,8 @@ export const BOSS_NAMES: Record<BossKind, string> = {
   broodMother: 'Brood Mother',
   hiveMind: 'Hive Mind',
   hiveHeart: 'Hive Heart',
+  hiveQueen: 'Hive Queen',
+  hiveWyrm: 'Hive Wyrm',
 };
 
 /** The pick card's heading after a normal wave: "WAVE 3 CLEAR". */
@@ -292,9 +296,9 @@ export function bossBarLabel(kind: BossKind, phase: number): string {
 
 // --- Unlocks ------------------------------------------------------------------------------------
 
-const UNLOCK_KIND_LABELS: Record<Unlock['kind'], string> = { ship: 'Ship', special: 'Special', upgrade: 'Upgrade' };
+const UNLOCK_KIND_LABELS: Record<Unlock['kind'], string> = { ship: 'Ship', special: 'Special', upgrade: 'Upgrade', boss: 'Rival' };
 
-/** "Ship", "Special" or "Upgrade". */
+/** "Ship", "Special", "Upgrade" or "Rival" (a rival boss). */
 export function unlockKindLabel(kind: Unlock['kind']): string {
   return UNLOCK_KIND_LABELS[kind];
 }
@@ -308,6 +312,8 @@ export function unlockName(unlock: Unlock): string {
       return SPECIALS[unlock.id].name;
     case 'upgrade':
       return upgradeDef(unlock.id).name;
+    case 'boss':
+      return BOSS_NAMES[unlock.id];
   }
 }
 
@@ -361,8 +367,8 @@ export function shipStatPips(def: ShipDef, all: readonly ShipDef[]): ShipStatPip
 
 // --- Boss Rush ----------------------------------------------------------------------------------
 
-/** How many bosses a Boss Rush plays (the boss waves). */
-export const RUSH_BOSS_COUNT = WAVES.filter((w) => w.boss !== undefined).length;
+/** How many bosses a Boss Rush plays (the boss waves, and the Hive Wyrm after the Hive Mind). */
+export const RUSH_BOSS_COUNT = RUSH_BOSSES.length;
 
 /** The title button's hint while Boss Rush is locked. */
 export const BOSS_RUSH_LOCK_HINT = 'Win a run to unlock';
@@ -415,7 +421,7 @@ export function rushRecordRowText(index: number, record: RushRecord): RushRecord
     rank: String(index + 1),
     score: formatScore(record.score),
     time: formatClock(record.time),
-    bosses: waveLabel(record.bosses, RUSH_BOSS_COUNT),
+    bosses: waveLabel(record.bosses, record.total ?? LEGACY_RUSH_BOSSES),
     date: formatDate(record.date),
   };
 }

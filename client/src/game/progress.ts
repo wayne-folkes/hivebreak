@@ -22,7 +22,9 @@ import { WAVES } from './waves';
 export type Unlock =
   | { kind: 'ship'; id: ShipId }
   | { kind: 'special'; id: SpecialId }
-  | { kind: 'upgrade'; id: UpgradeId };
+  | { kind: 'upgrade'; id: UpgradeId }
+  /** A rival boss that may take another boss's wave. */
+  | { kind: 'boss'; id: BossKind };
 
 export type MilestoneId =
   | 'firstSteps'
@@ -42,7 +44,8 @@ export type MilestoneId =
   | 'veteran'
   | 'overdrive'
   | 'demolisher'
-  | 'heartbreaker';
+  | 'heartbreaker'
+  | 'mindBreaker';
 
 /** What one run did, collected from its events and its end state. */
 export interface RunSummary {
@@ -104,6 +107,9 @@ export interface MilestoneDef {
   /** For a milestone counted across runs: how far along the player is, for the unlocks screen. */
   progress?(totals: Totals): { value: number; target: number };
 }
+
+/** The rival bosses, in catalogue order. None is in the starting pool. */
+export const RIVAL_BOSSES: readonly BossKind[] = ['hiveWyrm'];
 
 /** What a new player has. */
 export const STARTING_SHIPS: readonly ShipId[] = ['breaker'];
@@ -229,6 +235,13 @@ export const MILESTONES: readonly MilestoneDef[] = [
     progress: (totals) => ({ value: totals.kills, target: 1000 }),
   },
   {
+    id: 'mindBreaker',
+    name: 'Mind breaker',
+    description: 'Defeat the Hive Mind',
+    reward: { kind: 'boss', id: 'hiveWyrm' },
+    check: (run) => run.bossesKilled.includes('hiveMind'),
+  },
+  {
     id: 'heartbreaker',
     name: 'Heartbreaker',
     description: 'Defeat the Hive Heart',
@@ -274,7 +287,13 @@ function sameUnlock(a: Unlock, b: Unlock): boolean {
 /** Whether this is unlocked: in the starting pool, or the reward of a milestone met. */
 export function isUnlocked(progress: Progress, unlock: Unlock): boolean {
   const starting: readonly string[] =
-    unlock.kind === 'ship' ? STARTING_SHIPS : unlock.kind === 'special' ? STARTING_SPECIALS : STARTING_UPGRADES;
+    unlock.kind === 'ship'
+      ? STARTING_SHIPS
+      : unlock.kind === 'special'
+        ? STARTING_SPECIALS
+        : unlock.kind === 'upgrade'
+          ? STARTING_UPGRADES
+          : [];
   if (starting.includes(unlock.id)) return true;
   return MILESTONES.some((m) => sameUnlock(m.reward, unlock) && progress.milestones.includes(m.id));
 }
@@ -288,6 +307,10 @@ export function unlockedSpecials(progress: Progress): SpecialId[] {
 }
 export function unlockedUpgrades(progress: Progress): UpgradeId[] {
   return UPGRADES.map((u) => u.id).filter((id) => isUnlocked(progress, { kind: 'upgrade', id }));
+}
+/** Rival bosses that may turn up in a normal run (RunOptions.rivals). */
+export function unlockedRivals(progress: Progress): BossKind[] {
+  return RIVAL_BOSSES.filter((id) => isUnlocked(progress, { kind: 'boss', id }));
 }
 
 /**

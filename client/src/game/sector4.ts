@@ -48,7 +48,8 @@ export function stepSector4Aliens(run: RunState, dt: number, events: RunEvent[])
   for (const a of run.aliens) {
     if (a.hp <= 0) continue;
     if (a.kind === 'egg') {
-      if (a.mode !== 'formation') continue;
+      // A slotted Egg, or one the Hive Queen laid (free); not one flying back to its slot.
+      if (a.mode !== 'formation' && a.mode !== 'free') continue;
       a.hatch = (a.hatch ?? 0) - dt;
       if (a.hatch <= 0) hatch(run, a, events);
     } else if (a.kind === 'stinger') {
@@ -103,6 +104,8 @@ function hatch(run: RunState, egg: Alien, events: RunEvent[]): void {
   delete egg.hatch;
   egg.flash = 0;
   events.push({ type: 'eggHatched', alienId: egg.id, x: egg.x, y: egg.y });
+  // A Queen's egg hatches into a free Diver, which homes on the ship like a boss Drone.
+  if (egg.mode === 'free') return;
   const target = nearestPlayer(run.players, egg.x);
   startDive(egg, target ? target.x : egg.x);
   events.push({ type: 'diveStart', alienId: egg.id });

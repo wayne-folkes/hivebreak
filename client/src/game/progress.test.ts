@@ -252,6 +252,7 @@ const SCENARIOS: Record<MilestoneId, { run?: Partial<RunSummary>; before?: Parti
   veteran: { run: { finished: true }, before: { runs: 9 } },
   demolisher: { run: { kills: 40 }, before: { kills: 960 } },
   heartbreaker: { run: { bossesKilled: ['broodMother', 'hiveMind', 'hiveHeart'] } },
+  mindBreaker: { run: { bossesKilled: ['broodMother', 'hiveMind'] } },
   victor: { run: { finished: true, won: true } },
   frozenVictory: { run: { finished: true, won: true, special: 'timeStop' } },
   fleet: { run: { finished: true, won: true, ship: 'interceptor' }, before: { winningShips: ['breaker'] } },

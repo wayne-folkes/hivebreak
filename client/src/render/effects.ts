@@ -43,6 +43,10 @@ const EGG_SHARDS: readonly number[] = [0xeae0f5, 0xd98aae, 0xffd36a, 0xffffff];
 const STING_SPARK: readonly number[] = [0xff7ab8, 0xffe9f6, 0xffffff];
 /** Reinforcements arriving: violet and pearl motes falling in from the top. */
 export const REINFORCE_SPARK: readonly number[] = [0xeae0f5, 0x9a7ac8, 0xffffff];
+/** The Hive Queen's mirror court: pearl and violet glints. */
+export const QUEEN_SPARK: readonly number[] = [0xffffff, 0xeae0f5, 0x9a7ac8];
+/** The Hive Wyrm: teal carapace chips, bone and acid-green from its vents. */
+export const WYRM_SPARK: readonly number[] = [0x2e8a6a, 0xd8e8b8, 0x9cff6a, 0x10302a];
 /** Sector 2's reds: a Splitter's seam, the Hive Mind's ring segments, and a bunker's crumbs. */
 export const SPLIT_SPARK: readonly number[] = [0xff8a3d, 0xffe14f, 0xc0392b, 0xffffff];
 export const SEGMENT_SHARDS: readonly number[] = [0xd04a64, 0x8e2a3c, 0xff5a5a, 0xffffff];
@@ -95,6 +99,8 @@ const COLORS = [
     ...EGG_SHARDS,
     ...STING_SPARK,
     ...REINFORCE_SPARK,
+    ...QUEEN_SPARK,
+    ...WYRM_SPARK,
   ]),
 ];
 
@@ -391,6 +397,12 @@ export class Effects {
   /** A Stinger fired: a small pink flare at its sting. */
   stingFlash(x: number, y: number): void {
     this.sparksIn(x, y, STING_SPARK, 5, 50);
+  }
+
+  /** The Hive Wyrm's head slams down at the bottom of a dive: chips fly and the field shakes. */
+  wyrmStrike(x: number, y: number): void {
+    this.emit(x, y, 18, WYRM_SPARK, 80, 2.6, 0.5);
+    this.kick(SHAKE_SECONDS * 0.7, 2);
   }
 
   /** A resin wall grew in: a short, small shake. */

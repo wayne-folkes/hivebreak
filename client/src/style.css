@@ -1954,3 +1954,26 @@ kbd {
     }
   }
 }
+
+.hud-boss[data-kind='hiveWyrm'] .hud-boss-name,
+.hud-boss[data-kind='hiveQueen'] .hud-boss-name {
+  color: var(--boss-tint);
+}
+
+.hud-boss[data-kind='hiveWyrm'] .hud-boss-bar,
+.hud-boss[data-kind='hiveQueen'] .hud-boss-bar {
+  border-color: var(--boss-tint);
+}
+
+.hud-boss[data-kind='hiveWyrm'] .hud-boss-fill,
+.hud-boss[data-kind='hiveQueen'] .hud-boss-fill {
+  background: var(--boss-tint);
+}
+
+.hud-boss[data-kind='hiveWyrm'] {
+  --boss-tint: #4fd88a;
+}
+
+.hud-boss[data-kind='hiveQueen'] {
+  --boss-tint: #e85aa8;
+}

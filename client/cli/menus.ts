@@ -940,7 +940,7 @@ export function howToMenu(keyMode: KeyMode, back: () => void): Menu {
     lines(width) {
       const lines: StyledLine[] = [
         ...paragraph(
-          'Clear all nineteen waves of the hive, across four sectors; the first three end in a boss. Sector 4 brings Eggs that hatch into Divers, Stingers that mark a line at you before they fire (step off it), and resin walls that close in on your row. After each wave pick one of three upgrades. Every hit in a row raises your combo; a miss resets it, so aim rather than spray. Lose your last life, or let the formation reach your row, and the run is over.',
+          'Clear all twenty waves of the hive, across four sectors; each ends in a boss. Sector 4 brings Eggs that hatch into Divers, Stingers that mark a line at you before they fire (step off it), and resin walls that close in on your row. After each wave pick one of three upgrades. Every hit in a row raises your combo; a miss resets it, so aim rather than spray. Lose your last life, or let the formation reach your row, and the run is over.',
           width,
           C.text,
         ),
@@ -985,14 +985,28 @@ export function howToMenu(keyMode: KeyMode, back: () => void): Menu {
         blank,
         { t: 'THE HIVE HEART', fg: C.accent, bold: true },
         ...paragraph(
-          'The last boss is a huge heart fed by four veins. Cut the veins first: while one stands, shots at the heart are stopped. Every beat it sends out a ring of shots with a gap in it, so slip through the gap. Once exposed it launches aliens and beats faster; when it is nearly dead it fires double rings and sinks towards you.',
+          'The third boss is a huge heart fed by four veins. Cut the veins first: while one stands, shots at the heart are stopped. Every beat it sends out a ring of shots with a gap in it, so slip through the gap. Once exposed it launches aliens and beats faster; when it is nearly dead it fires double rings and sinks towards you.',
+          width,
+          C.text,
+        ),
+        blank,
+        { t: 'THE HIVE QUEEN', fg: C.accent, bold: true },
+        ...paragraph(
+          'The last boss. Her two wings shield her and fire fans of shots, and she lays eggs that hatch into Divers unless shot. Cut both wings and she splits into three images that swap places: only the real one can be hurt. Near death they merge, and she sinks lower and sprays a turning fan.',
+          width,
+          C.text,
+        ),
+        blank,
+        { t: 'THE HIVE WYRM', fg: C.accent, bold: true },
+        ...paragraph(
+          "Beat the Hive Mind once and, on some runs, the Hive Wyrm takes its place at wave 10. Hit the head; shoot coils off to shorten it. Hurt, it dives at you: a red mark shows where it will strike, so move. Its body chews through bunkers.",
           width,
           C.text,
         ),
         blank,
         { t: 'BOSS RUSH', fg: C.accent, bold: true },
         ...paragraph(
-          'Win a run to open Boss Rush on the title screen: pick a ship and a Special, take three upgrades, then fight the bosses back to back with a pick between them. A clock runs the whole way, and every boss beaten under its par time scores a time bonus. It has its own records, and it does not count towards unlocks.',
+          'Win a run to open Boss Rush on the title screen: pick a ship and a Special, take three upgrades, then fight all five bosses back to back, the Hive Wyrm included, with a pick between them. A clock runs the whole way, and every boss beaten under its par time scores a time bonus. It has its own records, and it does not count towards unlocks.',
           width,
           C.text,
         ),

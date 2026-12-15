@@ -46,8 +46,16 @@ describe('Boss Rush setup', () => {
   it('plays the boss waves in order, ignores firstWave and starts in the Special choice', () => {
     const run = createRun(1, 1, 7, { mode: 'bossRush' });
     expect(run.mode).toBe('bossRush');
-    expect(run.rush).toEqual({ stages: [4, 9, 14], stage: 0, picksLeft: RUSH_START_PICKS, time: 0, stageTime: 0 });
-    expect(run.rush!.stages.map((i) => WAVES[i].boss)).toEqual(['broodMother', 'hiveMind', 'hiveHeart']);
+    expect(run.rush).toEqual({
+      stages: [4, 9, 9, 14, 19],
+      bosses: ['broodMother', 'hiveMind', 'hiveWyrm', 'hiveHeart', 'hiveQueen'],
+      stage: 0,
+      picksLeft: RUSH_START_PICKS,
+      time: 0,
+      stageTime: 0,
+    });
+    // The Hive Wyrm plays on the Hive Mind's wave, straight after it.
+    expect(run.rush!.stages.map((i) => WAVES[i].boss)).toEqual(['broodMother', 'hiveMind', 'hiveMind', 'hiveHeart', 'hiveQueen']);
     expect(run.wave).toBe(4);
     expect(run.phase).toBe('chooseSpecial');
     expect(run.boss?.kind).toBe('broodMother');
@@ -192,7 +200,7 @@ describe('Boss Rush stages', () => {
     expect(run.rush!.stage).toBe(0); // advances when the pick is taken
   });
 
-  it('goes to the Hive Mind with fresh bunkers and its sector banner, then the Hive Heart', () => {
+  it('goes to the Hive Mind with fresh bunkers and its sector banner, then the Hive Wyrm, then the Hive Heart', () => {
     const run = rush();
     takePicks(run);
     skipIntro(run);
@@ -214,7 +222,20 @@ describe('Boss Rush stages', () => {
     killBoss(run, 100);
     expect(rushBossesBeaten(run)).toBe(2);
     pickUpgrade(run, 0);
+    // The Wyrm: the same wave and sector, so no banner, but fresh bunkers all the same.
     expect(run.rush!.stage).toBe(2);
+    expect(run.wave).toBe(9);
+    expect(run.boss?.kind).toBe('hiveWyrm');
+    expect(run.bunkers.length).toBeGreaterThan(1);
+    const wyrmIntro = steps(run, 1);
+    expect(wyrmIntro.some((e) => e.type === 'sectorStart')).toBe(false);
+    expect(wyrmIntro).toContainEqual({ type: 'waveStart', wave: 9 });
+    skipIntro(run);
+    run.bunkers = run.bunkers.slice(0, 1);
+    killBoss(run, 100);
+    expect(rushBossesBeaten(run)).toBe(3);
+    pickUpgrade(run, 0);
+    expect(run.rush!.stage).toBe(3);
     expect(run.wave).toBe(14);
     expect(run.boss?.kind).toBe('hiveHeart');
     expect(run.bunkers.length).toBeGreaterThan(1);
@@ -224,23 +245,26 @@ describe('Boss Rush stages', () => {
   it('is won after the last boss, with its bonus and a won event', () => {
     const run = rush();
     takePicks(run);
-    for (let stage = 0; stage < 3; stage++) {
+    const kinds: string[] = [];
+    for (let stage = 0; stage < 5; stage++) {
       skipIntro(run);
       expect(run.rush!.stage).toBe(stage);
+      kinds.push(run.boss!.kind);
       const events = killBoss(run, 10);
       expect(events.filter((e) => e.type === 'waveClear')).toHaveLength(1);
-      if (stage < 2) {
+      if (stage < 4) {
         expect(run.phase).toBe('upgradePick');
         pickUpgrade(run, 0);
       } else {
         expect(run.phase).toBe('won');
         expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['bossKilled', 'waveClear', 'rushBonus', 'won']));
-        expect(events.find((e) => e.type === 'rushBonus')).toMatchObject({ stage: 2 });
+        expect(events.find((e) => e.type === 'rushBonus')).toMatchObject({ stage: 4 });
       }
     }
-    expect(rushBossesBeaten(run)).toBe(3);
-    expect(run.rush!.stage).toBe(2);
-    expect(WAVES[run.wave].boss).toBe('hiveHeart');
+    expect(rushBossesBeaten(run)).toBe(5);
+    expect(run.rush!.stage).toBe(4);
+    expect(WAVES[run.wave].boss).toBe('hiveQueen');
+    expect(kinds).toEqual(['broodMother', 'hiveMind', 'hiveWyrm', 'hiveHeart', 'hiveQueen']);
   });
 
   it('advances to the next boss when the pick after a boss has nothing to offer', () => {

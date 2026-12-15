@@ -6,7 +6,8 @@ import type { WaveDef } from './types';
 // 5 rows, so a formation always fits the field with room to march.
 //
 // A run is four sectors of five waves, each ending in a boss: the Brood Mother (wave 5), the Hive
-// Mind (wave 10) and the Hive Heart (wave 15); sector 4 (waves 16-19) is the Queen's court. The run is won after the last wave; WAVE_COUNT is
+// Mind (wave 10), the Hive Heart (wave 15) and the Hive Queen (wave 20), in the Queen's court
+// (sector 4). The run is won after the last wave; WAVE_COUNT is
 // the length of this list, so it follows. Boss Rush plays only the boss waves (see run.ts).
 
 /**
@@ -154,6 +155,8 @@ export const WAVES: readonly WaveDef[] = [
     wallRate: 0.2,
     armour: 1,
   },
+  // 20: the Hive Queen, the final boss.
+  { rows: [], boss: 'hiveQueen', marchSpeed: 0, fireRate: 0, diveRate: 0, sector: 4 },
 ];
 
 export const WAVE_COUNT = WAVES.length;

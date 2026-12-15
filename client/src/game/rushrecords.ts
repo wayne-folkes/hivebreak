@@ -6,16 +6,20 @@ import type { StorageLike } from './records';
 export const RUSH_RECORDS_KEY = 'hivebreak.bossRush.v1';
 /** How many rushes are kept. */
 export const MAX_RUSH_RECORDS = 10;
-/** The most bosses a rush can beat. */
-const MAX_BOSSES = 3;
+/** The most bosses a rush could ever hold (a sanity bound on stored records). */
+const MAX_BOSSES = 12;
+/** Rushes saved before the Hive Queen and the Hive Wyrm had three bosses. */
+export const LEGACY_RUSH_BOSSES = 3;
 
 export interface RushRecord {
   score: number;
   /** Seconds the rush took (its clear time, or how long it lasted). */
   time: number;
-  /** Bosses beaten, 0 to 3. */
+  /** Bosses beaten, 0 to `total`. */
   bosses: number;
-  /** All three beaten. */
+  /** How many bosses that rush had (absent in rushes saved when it had LEGACY_RUSH_BOSSES). */
+  total?: number;
+  /** All of them beaten. */
   won: boolean;
   /** When it was played, ISO 8601. */
   date: string;
@@ -33,7 +37,9 @@ function isRushRecord(value: unknown): value is RushRecord {
     typeof r.bosses === 'number' &&
     Number.isInteger(r.bosses) &&
     r.bosses >= 0 &&
-    r.bosses <= MAX_BOSSES &&
+    (r.total === undefined
+      ? r.bosses <= LEGACY_RUSH_BOSSES
+      : typeof r.total === 'number' && Number.isInteger(r.total) && r.total >= r.bosses && r.total <= MAX_BOSSES) &&
     typeof r.won === 'boolean' &&
     typeof r.date === 'string'
   );

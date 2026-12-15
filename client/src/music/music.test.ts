@@ -32,6 +32,7 @@ const tracks: Record<TrackId, Song> = {
   sector2: song('sector2'),
   sector3: song('sector3'),
   sector4: song('sector4'),
+  queen: song('queen', { phases: bossPhases }),
   heart: song('heart'),
   boss: song('boss', { phases: bossPhases }),
 };

@@ -6,17 +6,21 @@ import type { BossPart } from '../game/types';
 /**
  * The model node a part is drawn as: `plate_0`..`plate_3` left to right, `core`, `bay_L`, `bay_R`
  * for the Brood Mother; `seg_0`..`seg_7` and `core` for the Hive Mind; `vein_0`..`vein_3` and
- * `core` (drawn as the model's `heart` and `heart_core`) for the Hive Heart.
+ * `core` (drawn as the model's `heart` and `heart_core`) for the Hive Heart; `wing_L`, `wing_R` and
+ * `core` for the Hive Queen; `coil_0`..`coil_7` and `core` (its `head`) for the Hive Wyrm.
  */
 export function bossPartNames(parts: readonly BossPart[]): string[] {
   let plates = 0;
   let segments = 0;
   let veins = 0;
+  let coils = 0;
   return parts.map((p) => {
+    if (p.kind === 'coil') return `coil_${coils++}`;
     if (p.kind === 'vein') return `vein_${veins++}`;
     if (p.kind === 'segment') return `seg_${segments++}`;
     if (p.kind === 'plate') return `plate_${plates++}`;
     if (p.kind === 'bay') return p.dx < 0 ? 'bay_L' : 'bay_R';
+    if (p.kind === 'wing') return p.dx < 0 ? 'wing_L' : 'wing_R';
     return 'core';
   });
 }

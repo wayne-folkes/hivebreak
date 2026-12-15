@@ -1,5 +1,6 @@
 import { bossHealth } from '../game/boss';
-import type { RunEvent, RunState } from '../game/types';
+import { bossOf } from '../game/run';
+import type { BossKind, RunEvent, RunState } from '../game/types';
 import { WAVES, WAVE_COUNT } from '../game/waves';
 import type { StingerId, TrackId } from '../music/song';
 
@@ -50,11 +51,16 @@ export function waveProgress(run: RunState): number {
   return clamp01(1 - alive / start);
 }
 
-/** The track a wave plays: the boss theme on a boss wave, otherwise its sector's. */
-function trackFor(wave: number): TrackId {
+/** A boss's theme: the Heart and the Queen have their own; the rest share the boss track. */
+function bossTrack(boss: BossKind): TrackId {
+  return boss === 'hiveHeart' ? 'heart' : boss === 'hiveQueen' ? 'queen' : 'boss';
+}
+
+/** The track a wave plays: its boss's theme on a boss wave (a rival's, if one took it), otherwise its sector's. */
+function trackFor(run: RunState, wave: number): TrackId {
   const def = WAVES[wave];
-  if (def.boss === 'hiveHeart') return 'heart';
-  if (def.boss) return 'boss';
+  const boss = bossOf(run, wave);
+  if (boss) return bossTrack(boss);
   return def.sector === 4 ? 'sector4' : def.sector === 3 ? 'sector3' : def.sector === 2 ? 'sector2' : 'sector1';
 }
 
@@ -66,8 +72,8 @@ function trackFor(wave: number): TrackId {
 function rushPickTrack(run: RunState): TrackId | null {
   const rush = run.rush;
   if (!rush || run.phase !== 'upgradePick') return null;
-  const next = rush.stages[rush.stage + (rush.picksLeft > 0 ? 0 : 1)];
-  return next === undefined ? null : trackFor(next);
+  const next = rush.bosses[rush.stage + (rush.picksLeft > 0 ? 0 : 1)];
+  return next === undefined ? null : bossTrack(next);
 }
 
 /** What the music should be doing for this mode and run. */
@@ -83,9 +89,9 @@ export function musicState(mode: Mode, run: RunState): MusicState {
   if (rushNext) return { track: rushNext, ...QUIET };
 
   // With a boss beaten, its theme gives way to the next wave's track under the upgrade card.
-  const bossBeaten = !run.rush && run.phase === 'upgradePick' && WAVES[run.wave].boss && run.wave + 1 < WAVE_COUNT;
-  if (bossBeaten) return { track: trackFor(run.wave + 1), ...QUIET };
-  const track = trackFor(run.wave);
+  const bossBeaten = !run.rush && run.phase === 'upgradePick' && bossOf(run) && run.wave + 1 < WAVE_COUNT;
+  if (bossBeaten) return { track: trackFor(run, run.wave + 1), ...QUIET };
+  const track = trackFor(run, run.wave);
   // The enemy clocks only run (and so only wind down) in these phases; a Time Stop left over when
   // the last alien fell mustn't hold the music slow behind the upgrade card.
   const clocksRun = run.phase === 'playing' || run.phase === 'waveIntro';

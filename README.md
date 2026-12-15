@@ -13,13 +13,15 @@ Three.js, no backend.
 
 ## How it plays
 
-A run is nineteen waves in four sectors. The first three each end in a boss: the Brood Mother, the
-Hive Mind and the Hive Heart. Sector 3, the heart of the hive, brings armoured aliens, Warpers that
+A run is twenty waves in four sectors, each ending in a boss: the Brood Mother, the Hive Mind, the
+Hive Heart and the Hive Queen, whose wings shield her until she splits into a mirror court. Beat the
+Hive Mind once and a rival can turn up: on some runs the Hive Wyrm, a diving segmented worm, takes its
+place. Sector 3, the heart of the hive, brings armoured aliens, Warpers that
 blink away when hit, Menders that heal their neighbours, drifting mines and acid rain. Sector 4, the
 Queen's court, brings Eggs that hatch into diving Divers, Stingers that mark a line at your ship and
 then fire a fast bolt down it, resin walls that close in on your row, and a fresh row of reinforcements
 once the formation is down to half. Win once and Boss Rush opens:
-the three bosses back to back against the clock, on its own records table. Clear a wave and you pick one of
+all five bosses back to back against the clock, on its own records table. Clear a wave and you pick one of
 three upgrades, which stack for the rest of the run, and a Special you chose at the start fills up
 as you kill. Milestones unlock more ships, Specials and upgrades. Each hit in a row raises your combo, up to x8; a shot that misses resets it.
 Lose your last life, or let the formation reach your row, and the run ends. Your top 10 runs are kept

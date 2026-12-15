@@ -11,6 +11,7 @@ import {
   loadProgress,
   saveProgress,
   unlockedShips,
+  unlockedRivals,
   unlockedUpgrades,
 } from '../src/game/progress';
 import type { MilestoneDef, Progress } from '../src/game/progress';
@@ -76,6 +77,7 @@ Usage: hivebreak [options]
   --keys repeat|release  Force how keys are read (default: detected)
   --wave N               Start runs at wave N (testing)
   --charged              Start runs with a full Special meter (testing)
+  --rival                An unlocked rival boss always takes its wave (testing)
   --unlock-all           Everything unlocked; progress is not saved (testing)
   --rush                 Open straight onto a Boss Rush's ship card (testing; implies --unlock-all)
   -h, --help             Show this help
@@ -99,6 +101,7 @@ function option(name: string): string | undefined {
 const OPT_WAVE = Number(option('--wave'));
 const FIRST_WAVE = Number.isInteger(OPT_WAVE) && OPT_WAVE >= 1 && OPT_WAVE <= WAVE_COUNT ? OPT_WAVE - 1 : 0;
 const CHARGED = args.includes('--charged');
+const RIVAL = args.includes('--rival');
 const RUSH = args.includes('--rush');
 const UNLOCK_ALL = args.includes('--unlock-all') || RUSH;
 const FORCED_KEYS = option('--keys');
@@ -215,7 +218,13 @@ function settleRun(): readonly MilestoneDef[] {
 function newRun(seed: number): void {
   run = demo()
     ? createRun(seed, 1, 0)
-    : createRun(seed, 1, FIRST_WAVE, { mode: runMode, ships: [runShip], upgrades: unlockedUpgrades(progress) });
+    : createRun(seed, 1, FIRST_WAVE, {
+        mode: runMode,
+        ships: [runShip],
+        upgrades: unlockedUpgrades(progress),
+        rivals: unlockedRivals(progress),
+        ...(RIVAL ? { rivalChance: 1 } : {}),
+      });
   if (demo()) chooseSpecial(run, SPECIAL_IDS[seed % SPECIAL_IDS.length]);
   accumulator = 0;
   specialCarry = false;
@@ -322,6 +331,7 @@ function saveRun(): number {
       score: run.score,
       time: run.rush.time,
       bosses: rushBossesBeaten(run),
+      total: run.rush.stages.length,
       won: run.phase === 'won',
       date: new Date().toISOString(),
     });

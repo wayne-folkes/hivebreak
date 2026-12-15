@@ -46,6 +46,8 @@ export type ModelName =
   | 'brood_mother'
   | 'hive_mind'
   | 'hive_heart'
+  | 'hive_queen'
+  | 'hive_wyrm'
   | 'helper'
   | 'pickup_spread'
   | 'pickup_laser'
@@ -78,6 +80,8 @@ const FILES: Record<string, readonly ModelName[]> = {
   brood_mother: ['brood_mother'],
   hive_mind: ['hive_mind'],
   hive_heart: ['hive_heart'],
+  hive_queen: ['hive_queen'],
+  hive_wyrm: ['hive_wyrm'],
   helper: ['helper'],
   pickups: ['pickup_spread', 'pickup_laser', 'pickup_slow', 'pickup_helper'],
   shots: ['shot_player', 'shot_alien'],

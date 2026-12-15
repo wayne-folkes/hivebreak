@@ -5,10 +5,10 @@ import { SLOT_SPACING_X, spawnFormation } from './formation';
 import { WAVES, WAVE_COUNT, waveAlienCount, waveColumns } from './waves';
 
 describe('WAVES', () => {
-  it('has three sectors of five, each ending in its boss, then the four waves of sector 4', () => {
-    expect(WAVE_COUNT).toBe(19);
-    expect(WAVES.map((w) => w.boss).filter(Boolean)).toEqual(['broodMother', 'hiveMind', 'hiveHeart']);
-    expect([4, 9, 14].map((i) => WAVES[i].boss)).toEqual(['broodMother', 'hiveMind', 'hiveHeart']);
+  it('has twenty waves in four sectors of five, each ending in its boss', () => {
+    expect(WAVE_COUNT).toBe(20);
+    expect(WAVES.map((w) => w.boss).filter(Boolean)).toEqual(['broodMother', 'hiveMind', 'hiveHeart', 'hiveQueen']);
+    expect([4, 9, 14, 19].map((i) => WAVES[i].boss)).toEqual(['broodMother', 'hiveMind', 'hiveHeart', 'hiveQueen']);
     WAVES.forEach((w, i) => expect(w.sector).toBe(i < 5 ? 1 : i < 10 ? 2 : i < 15 ? 3 : 4));
   });
 

@@ -43,10 +43,11 @@ import { FIELD_HEIGHT, FIELD_WIDTH } from '../src/game/playfield';
 import { SHIP_TOP, SHIP_Y, SHIP_BOX_OFFSET_Y, isAlive, wingmanXs } from '../src/game/player';
 import { hasPowerUp, helperPosition } from '../src/game/powerups';
 import { ACID_HALF_WIDTH } from '../src/game/hazards';
-import { WAVE_INTRO_SECONDS } from '../src/game/run';
+import { bossOf, WAVE_INTRO_SECONDS } from '../src/game/run';
 import { MEND_INTERVAL, WARP_SECONDS } from '../src/game/sector3';
 import { STING_AIM_SECONDS } from '../src/game/sector4';
 import { WALL_WARN_SECONDS } from '../src/game/walls';
+import { WYRM_DOWN_SECONDS, WYRM_MARK_SECONDS } from '../src/game/wyrm';
 import { SHIPS } from '../src/game/ships';
 import { isBursting } from '../src/game/special';
 import { synergyDef } from '../src/game/synergies';
@@ -71,7 +72,7 @@ import {
   waveLabel,
   waveSector,
 } from '../src/ui/format';
-import { WAVES, WAVE_COUNT } from '../src/game/waves';
+import { WAVE_COUNT } from '../src/game/waves';
 
 // Draws a run into the terminal frame: the field (aliens, the ship, shots, bunkers, the bosses,
 // pickups, beams, the gravity well, effects), the walls, the status lines and the side panels,
@@ -111,6 +112,58 @@ const WALL = { normal: 0x2c2450, red: 0x4a0f24, acid: 0x3a4a12, royal: 0x4a2f72 
 const ACID = 0xc6f23c;
 const GOLD3 = 0xf5c542;
 const MEND_GREEN = 0x4fff9b;
+
+/** The Hive Wyrm's chips: teal, bone and acid green. */
+const WYRM_COLOURS: readonly Rgb[] = [0x2e8a6a, 0xd8e8b8, 0x9cff6a, 0xffffff];
+
+/**
+ * One pixel of the Hive Queen at (rx, ry) art pixels from her centre, or null for none: crown,
+ * head and eyes, thorax with its rose plate, the banded egg sac (glowing eggs while she is about
+ * to lay), and the wings (pearl blades with dark veins; a cut wing is a short dark stump).
+ */
+function queenPixel(rx: number, ry: number, wings: readonly BossPart[], flap: number, laying: boolean, time: number): Rgb | null {
+  const ax = Math.abs(rx);
+  const VIOLET = 0x7a3fc0;
+  const DARK = 0x2a1048;
+  const PEARL = 0xeae0f5;
+  const ROSE_BAND = 0xd98aae;
+  // Crown: a gold band with points.
+  if (ry >= 17 && ry < 23 && ax < 4.8) {
+    if (ry < 18.6) return 0xffd36a;
+    const tip = 23 - ax * 1.1;
+    return ry < tip && Math.round(ax) % 2 === 0 ? 0xffd36a : null;
+  }
+  // Head and eyes.
+  if ((rx / 5.6) ** 2 + ((ry - 13.4) / 4.6) ** 2 < 1) return Math.abs(ax - 2.4) < 1.4 && Math.abs(ry - 14) < 1.2 ? STING_ROSE : VIOLET;
+  // Thorax and its plate.
+  if ((rx / 9.6) ** 2 + ((ry - 3) / 8.6) ** 2 < 1) return (rx / 6) ** 2 + ((ry - 3.6) / 6) ** 2 < 1 ? ROSE_BAND : VIOLET;
+  // The egg sac: tapering bands.
+  if (ry < -5 && ry > -26) {
+    const d = -5 - ry;
+    const half = 7.4 * (1 - (d / 21) ** 1.6);
+    if (ax < half) {
+      if (laying && ax < half * 0.6 && Math.floor(d / 2.5) % 2 === 0 && Math.floor(time * 10) % 2 === 0) return 0xffffff;
+      return Math.floor(d / 5) % 2 === 0 ? ROSE_BAND : VIOLET;
+    }
+  }
+  // Wings.
+  if (ax > 8 && ax < 50) {
+    const wing = wings.find((w) => Math.sign(w.dx) === Math.sign(rx));
+    if (!wing) return null;
+    const along = ax - 8;
+    if (wing.hp <= 0) return along < 10 && ry > -4 && ry < 6 - along * 0.3 ? DARK : null;
+    const wy = ry - flap * (along / 40);
+    const upperTop = 10 + 9 * Math.min(1, along / 22) - Math.max(0, ax - 40) * 0.9;
+    const upperBottom = 6 + Math.max(0, ax - 38) * 0.3;
+    if (wy < upperTop && wy > upperBottom) return Math.abs(wy - (8 + along * 0.11)) < 0.8 ? DARK : PEARL;
+    if (ax < 43) {
+      const lowerTop = 4 - along * 0.2;
+      const lowerBottom = Math.max(-10, -along * 0.32);
+      if (wy < lowerTop && wy > lowerBottom) return Math.abs(wy - (lowerTop + lowerBottom) / 2) < 0.7 ? DARK : PEARL;
+    }
+  }
+  return null;
+}
 
 /** Sector 4's colours: the Queen's court, royal violet with rose and resin amber. */
 const ROSE = STING_ROSE;
@@ -224,6 +277,12 @@ export class FieldView {
   private wash = { colour: 0xffffff, alpha: 0, age: 0, life: 0 };
   /** Seconds left of the Hive Heart's pulse after a beat (it swells a pixel and eases back). */
   private heartPulse = 0;
+  /** Seconds the Hive Queen's images flicker after a shuffle, and the shield's flare after a blocked shot. */
+  private queenFlicker = 0;
+  /** The Hive Wyrm's dive mark: seconds left (0: none) and where on the ships' row. */
+  private wyrmMarkLeft = 0;
+  private wyrmMarkX = 0;
+  private bossShieldFlash = 0;
 
   /** Forgets effects and banners, for a new run. */
   reset(): void {
@@ -233,6 +292,9 @@ export class FieldView {
     this.edge.alpha = 0;
     this.wash.alpha = 0;
     this.heartPulse = 0;
+    this.queenFlicker = 0;
+    this.wyrmMarkLeft = 0;
+    this.bossShieldFlash = 0;
   }
 
   /** The effects, for tests. */
@@ -253,18 +315,19 @@ export class FieldView {
       switch (e.type) {
         case 'waveStart': {
           const sector = sectorStart && sectorStart.type === 'sectorStart' ? sectorBanner(sectorStart.sector) : null;
-          const def = WAVES[Math.min(Math.max(0, e.wave), WAVES.length - 1)];
           if (run.rush) {
             // A Boss Rush has no sectors or wave numbers: just which boss of how many.
-            const name = def?.boss ? BOSS_NAMES[def.boss].toUpperCase() : null;
+            const kind = bossOf(run, e.wave);
+            const name = kind ? BOSS_NAMES[kind].toUpperCase() : null;
             this.banner('wave', `BOSS ${rushBossLabel(run.rush.stage, run.rush.stages.length)}`, name, 0xa8203c, WAVE_INTRO_SECONDS);
           } else if (sector) {
             const n = sectorStart?.type === 'sectorStart' ? sectorStart.sector : 2;
             this.banner('wave', sector.title, sector.sub, n === 4 ? 0x6a2a8a : n === 3 ? 0x4f6b12 : 0xa8203c, WAVE_INTRO_SECONDS);
             this.flashWash(n === 4 ? ROSE : n === 3 ? ACID : 0xff5a3c, 0.16, 0.7);
           } else {
-            const boss = def?.boss ? `BOSS: ${BOSS_NAMES[def.boss].toUpperCase()}` : null;
-            this.banner('wave', `WAVE ${e.wave + 1}`, boss, def?.boss ? 0xa8203c : 0x6a1a8a, WAVE_INTRO_SECONDS);
+            const kind = bossOf(run, e.wave);
+            const boss = kind ? `BOSS: ${BOSS_NAMES[kind].toUpperCase()}` : null;
+            this.banner('wave', `WAVE ${e.wave + 1}`, boss, kind ? 0xa8203c : 0x6a1a8a, WAVE_INTRO_SECONDS);
           }
           break;
         }
@@ -309,8 +372,29 @@ export class FieldView {
           fx.arc(a.px, a.py, b.px, b.py, 0.16, ARC_COLOURS);
           break;
         }
+        case 'queenShuffle':
+          this.queenFlicker = 0.3;
+          if (run.boss) for (const x of [e.x, ...e.decoys]) { const p = toPixel(x, run.boss.y); fx.burst({ x: p.px, y: p.py, count: 4, speed: 12, life: 0.3, colours: [0xffffff, 0xeae0f5, 0x9a7ac8] }); }
+          break;
+        case 'wyrmDive': {
+          if (e.state === 'mark') {
+            this.wyrmMarkLeft = WYRM_MARK_SECONDS + WYRM_DOWN_SECONDS;
+            this.wyrmMarkX = e.x;
+          } else {
+            this.wyrmMarkLeft = 0;
+            const p = toPixel(e.x, e.y);
+            fx.burst({ x: p.px, y: p.py, count: 10, speed: 26, life: 0.4, colours: WYRM_COLOURS });
+          }
+          break;
+        }
+        case 'mirageHit': {
+          const p = toPixel(e.x, e.y);
+          fx.burst({ x: p.px, y: p.py, count: 4, speed: 14, life: 0.25, colours: [0xffffff, 0xeae0f5, 0x9a7ac8] });
+          break;
+        }
         case 'bossPartHit':
         case 'coreBlocked': {
+          if (e.type === 'coreBlocked') this.bossShieldFlash = 0.2;
           const p = toPixel(e.x, e.y);
           const blocked = e.type === 'coreBlocked';
           fx.burst({ x: p.px, y: p.py, count: blocked ? 4 : 3, speed: 16, life: 0.2, colours: blocked ? [0xffffff, 0x9dfafd, 0x52ddeb] : [0xffffff, 0xfff27a, 0xffb04f] });
@@ -568,6 +652,9 @@ export class FieldView {
     this.edge.age += dt;
     this.wash.age += dt;
     this.heartPulse = Math.max(0, this.heartPulse - dt);
+    this.queenFlicker = Math.max(0, this.queenFlicker - dt);
+    this.wyrmMarkLeft = Math.max(0, this.wyrmMarkLeft - dt);
+    this.bossShieldFlash = Math.max(0, this.bossShieldFlash - dt);
   }
 
   private mood(run: RunState): Mood {
@@ -1034,7 +1121,124 @@ export class FieldView {
     if (!boss) return;
     if (boss.kind === 'hiveMind') this.drawHive(cv, run, boss, m);
     else if (boss.kind === 'hiveHeart') this.drawHeart(cv, run, boss, m);
+    else if (boss.kind === 'hiveQueen') this.drawQueen(cv, run, boss, m);
+    else if (boss.kind === 'hiveWyrm') this.drawWyrm(cv, run, boss, m);
     else this.drawBrood(cv, run, boss, m);
+  }
+
+  /**
+   * The Hive Wyrm: round teal coils with bone bands and green vents strung behind a horned head
+   * with acid eyes (a shot-off coil is gone), and a blinking red mark on the ships' row while a
+   * dive is coming.
+   */
+  private drawWyrm(cv: Canvas, run: RunState, boss: BossState, m: Mood): void {
+    const enraged = boss.phase >= 3;
+    const tint = (c: Rgb) => m.tint(enraged ? mix(c, 0xff5a5a, 0.2) : c);
+    const disc = (cx: number, cy: number, r: number, fn: (rx: number, ry: number) => Rgb | null) => {
+      const tl = toPixel(cx - r - 4, cy + r + 4);
+      const br = toPixel(cx + r + 4, cy - r - 4);
+      for (let y = Math.floor(tl.py); y < Math.ceil(br.py); y++) {
+        for (let x = Math.floor(tl.px); x < Math.ceil(br.px); x++) {
+          const a = toArt(x, y);
+          const c = fn(a.x - cx, a.y - cy);
+          if (c !== null) cv.set(x, y, c);
+        }
+      }
+    };
+    // Tail first, so each coil overlaps the one behind it and the head is on top.
+    const coils = boss.parts.filter((p) => p.kind === 'coil' && p.hp > 0);
+    for (let i = coils.length - 1; i >= 0; i--) {
+      const coil = coils[i];
+      const r = coil.halfWidth * (1 - 0.03 * i);
+      const white = coil.flash > 0;
+      disc(boss.x + coil.dx, boss.y + coil.dy, r, (rx, ry) => {
+        const d = Math.hypot(rx, ry);
+        if (d > r) return Math.abs(rx) < 0.8 && ry > r - 0.5 && ry < r + 2.5 ? tint(0x10302a) : null; // its spine
+        if (white) return 0xffffff;
+        if (Math.abs(rx) < 1.2) return tint(0xd8e8b8);
+        if (ry < -r * 0.4 && Math.abs(rx) < 2.4 && Math.floor(run.time * 3 + i) % 3 !== 0) return 0x9cff6a;
+        return tint(d > r - 1.5 ? 0x1e5c48 : 0x2e8a6a);
+      });
+    }
+    const head = boss.parts[boss.parts.length - 1];
+    if (head.hp > 0) {
+      const white = head.flash > 0;
+      const blink = enraged && Math.floor(run.time * 4) % 2 === 0;
+      const first = coils[0];
+      // It looks the way it's going: away from the first coil.
+      const facing = first && first.dx > 0 ? -1 : 1;
+      disc(boss.x, boss.y, head.halfWidth, (rx0, ry) => {
+        const rx = rx0 * facing;
+        const inHead = (rx / 9) ** 2 + ((ry - 0.6) / 7) ** 2 <= 1;
+        const horn = ry > 4 && ry < 10 && Math.abs(rx + 1 - (ry - 4) * 1.2) < 1.2;
+        const jaw = ry < -4 && ry > -10 && rx > 2 && rx < 8 && Math.abs(rx - 5 + (ry + 4) * 0.3) < 1.6;
+        if (!inHead && !horn && !jaw) return null;
+        if (white) return 0xffffff;
+        if (horn) return tint(0xd8e8b8);
+        if (jaw) return tint(ry < -8 ? 0xd8e8b8 : 0x2e8a6a);
+        if (Math.abs(ry - 1.6) < 1.3 && (Math.abs(rx - 4.4) < 1.5 || Math.abs(rx - 0.8) < 1.3)) return blink ? 0xffffff : 0x9cff6a;
+        if (ry > 2.6 && ry < 4.4 && rx > -2 && rx < 6) return tint(0xd8e8b8);
+        return tint(Math.hypot(rx / 9, (ry - 0.6) / 7) > 0.8 ? 0x1e5c48 : 0x2e8a6a);
+      });
+    }
+    if (this.wyrmMarkLeft > 0 && Math.floor(run.time * 12) % 2 === 0) {
+      // The dive mark: a red ring and cross where the head will come down.
+      for (let k = 0; k < 20; k++) {
+        const ang = (k / 20) * Math.PI * 2 + run.time * 3;
+        const p = toPixel(this.wyrmMarkX + Math.cos(ang) * 8, SHIP_Y + Math.sin(ang) * 8);
+        cv.set(Math.round(p.px), Math.round(p.py), 0xff5a5a);
+      }
+      for (let d = -11; d <= 11; d += 1) {
+        const p = toPixel(this.wyrmMarkX, SHIP_Y + d);
+        cv.blend(Math.round(p.px), Math.round(p.py), 0xff5a5a, 0.7);
+      }
+    }
+  }
+
+  /**
+   * The Hive Queen: a crowned violet body with a banded egg sac and two pearl wings (a cut wing is
+   * a dark stump), a dotted shield round her while a wing stands; in the mirror court her false
+   * images stand on the other spots, and all three flicker after a shuffle.
+   */
+  private drawQueen(cv: Canvas, run: RunState, boss: BossState, m: Mood): void {
+    const flicker = this.queenFlicker > 0 && Math.floor(run.time * 30) % 2 === 0;
+    if (flicker) return;
+    const body = boss.parts[boss.parts.length - 1];
+    const wings = boss.parts.filter((p) => p.kind === 'wing');
+    const shielded = wings.some((w) => w.hp > 0);
+    const laying = boss.launchTimer < 0.8 && boss.stun <= 0;
+    const enraged = boss.phase >= 3;
+    const flap = Math.sin(run.time * (enraged ? 9 : 6)) * 1.5;
+    const images = [boss.x, ...(boss.queenDecoys ?? [])];
+    images.forEach((cx, index) => {
+      const real = index === 0;
+      const tint = (c: Rgb) => m.tint(enraged ? mix(c, 0xff5a5a, 0.18) : c);
+      const white = real && body.flash > 0 && body.hp > 0;
+      const tl = toPixel(cx - 50, boss.y + 22);
+      const br = toPixel(cx + 50, boss.y - 27);
+      for (let y = Math.floor(tl.py); y < Math.ceil(br.py); y++) {
+        for (let x = Math.floor(tl.px); x < Math.ceil(br.px); x++) {
+          const a = toArt(x, y);
+          const rx = a.x - cx;
+          const ry = a.y - boss.y;
+          const c = queenPixel(rx, ry, wings, flap, laying, run.time);
+          if (c === null) continue;
+          const isBody = Math.abs(rx) < 13;
+          const wing = !isBody ? wings.find((w) => Math.sign(w.dx) === Math.sign(rx)) : undefined;
+          if (real && wing && wing.flash > 0 && wing.hp > 0) cv.set(x, y, 0xffffff);
+          else cv.set(x, y, white && isBody ? 0xffffff : tint(c));
+        }
+      }
+      if (real && shielded) {
+        // The wings' shield: a dotted ring round the body.
+        for (let k = 0; k < 24; k++) {
+          const ang = (k / 24) * Math.PI * 2 + run.time * 0.9;
+          if (k % 2 === 1) continue;
+          const p = toPixel(cx + Math.cos(ang) * 17, boss.y - 2 + Math.sin(ang) * 20);
+          cv.blend(Math.round(p.px), Math.round(p.py), 0x9dfafd, this.bossShieldFlash > 0 ? 0.9 : 0.5);
+        }
+      }
+    });
   }
 
   private drawBrood(cv: Canvas, run: RunState, boss: BossState, m: Mood): void {

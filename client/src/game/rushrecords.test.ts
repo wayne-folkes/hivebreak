@@ -48,15 +48,18 @@ describe('loadRushRecords', () => {
       null,
       { ...r, time: -1 },
       { ...r, time: Number.NaN },
-      { ...r, bosses: 4 },
+      { ...r, bosses: 4 }, // an old rush (no total) had three bosses
+      { ...r, bosses: 6, total: 5 },
+      { ...r, bosses: 2, total: 2.5 },
+      { ...r, bosses: 2, total: 'five' },
       { ...r, bosses: -1 },
       { ...r, bosses: 1.5 },
       { ...r, won: 'yes' },
       { ...r, date: 5 },
       { score: 5, time: 10, bosses: 1 },
     ];
-    const s = fakeStorage({ [RUSH_RECORDS_KEY]: JSON.stringify([rec(5), ...bad, rec(50)]) });
-    expect(loadRushRecords(s).map((x) => x.score)).toEqual([50, 5]);
+    const s = fakeStorage({ [RUSH_RECORDS_KEY]: JSON.stringify([rec(5), ...bad, rec(50), { ...rec(20), bosses: 5, total: 5 }]) });
+    expect(loadRushRecords(s).map((x) => x.score)).toEqual([50, 20, 5]);
   });
 
   it('sorts by score, then the faster time, and keeps at most ten', () => {

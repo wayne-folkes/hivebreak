@@ -15,8 +15,8 @@ const tokensIn = (text: string): string[] => text.split(/\s+/).filter((t) => t !
 const barLengths = (text: string): number[] => text.split('|').map((bar) => tokensIn(bar).length);
 
 describe('the soundtrack', () => {
-  it('has the seven tracks, each filed under its own id', () => {
-    expect(Object.keys(TRACKS).sort()).toEqual(['boss', 'heart', 'sector1', 'sector2', 'sector3', 'sector4', 'title']);
+  it('has the eight tracks, each filed under its own id', () => {
+    expect(Object.keys(TRACKS).sort()).toEqual(['boss', 'heart', 'queen', 'sector1', 'sector2', 'sector3', 'sector4', 'title']);
     for (const [id, song] of Object.entries(TRACKS)) expect(song.id).toBe(id);
   });
 

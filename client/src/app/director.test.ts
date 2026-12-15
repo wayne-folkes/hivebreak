@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bossHealth } from '../game/boss';
-import { WAVE_COUNT, chooseSpecial, createRun } from '../game/run';
+import { RIVAL_WAVE, WAVE_COUNT, chooseSpecial, createRun } from '../game/run';
 import type { RunEvent, RunState } from '../game/types';
 import { WAVES } from '../game/waves';
 import { duckFor, musicState, stingerFor, waveProgress } from './director';
@@ -25,7 +25,7 @@ describe('musicState: which track', () => {
   it('plays the sector track by the wave, switching to sector 2 at wave 6, sector 3 at wave 11 and sector 4 at wave 16', () => {
     for (let wave = 0; wave < WAVE_COUNT; wave++) {
       const def = WAVES[wave];
-      const expected = def.boss === 'hiveHeart' ? 'heart' : def.boss ? 'boss' : def.sector === 1 ? 'sector1' : def.sector === 2 ? 'sector2' : def.sector === 3 ? 'sector3' : 'sector4';
+      const expected = def.boss === 'hiveHeart' ? 'heart' : def.boss === 'hiveQueen' ? 'queen' : def.boss ? 'boss' : def.sector === 1 ? 'sector1' : def.sector === 2 ? 'sector2' : def.sector === 3 ? 'sector3' : 'sector4';
       expect(musicState('playing', runAt(wave)).track).toBe(expected);
     }
     expect(musicState('playing', runAt(4)).track).toBe('boss');
@@ -41,7 +41,7 @@ describe('musicState: which track', () => {
 
   it('plays the boss track from the boss wave intro on', () => {
     for (const wave of BOSS_WAVES) {
-      expect(musicState('playing', runAt(wave, 'waveIntro')).track).toBe(WAVES[wave].boss === 'hiveHeart' ? 'heart' : 'boss');
+      expect(musicState('playing', runAt(wave, 'waveIntro')).track).toBe(WAVES[wave].boss === 'hiveHeart' ? 'heart' : WAVES[wave].boss === 'hiveQueen' ? 'queen' : 'boss');
     }
   });
 
@@ -68,6 +68,19 @@ describe('musicState: which track', () => {
     expect(musicState('playing', runAt(2, 'lost')).track).toBeNull();
     expect(musicState('over', runAt(2, 'lost')).track).toBeNull();
     expect(musicState('over', runAt(9, 'won')).track).toBeNull();
+  });
+});
+
+describe('musicState: a rival boss', () => {
+  it("plays the boss track when the Hive Wyrm takes the Hive Mind's wave", () => {
+    const run = createRun(1, 1, RIVAL_WAVE, { rivals: ['hiveWyrm'], rivalChance: 1 });
+    chooseSpecial(run, 'pulseBomb');
+    expect(run.boss?.kind).toBe('hiveWyrm');
+    run.phase = 'playing';
+    expect(musicState('playing', run).track).toBe('boss');
+    // Beaten, it gives way to the next wave's sector track like any boss.
+    run.phase = 'upgradePick';
+    expect(musicState('pick', run).track).toBe('sector3');
   });
 });
 
@@ -113,9 +126,11 @@ describe('musicState: Boss Rush', () => {
   });
 
   it("plays the next boss's track, calm, under the pick after a boss", () => {
-    expect(WAVES[BOSS_WAVES[2]].boss).toBe('hiveHeart');
+    expect(rushRun().rush!.bosses).toEqual(['broodMother', 'hiveMind', 'hiveWyrm', 'hiveHeart', 'hiveQueen']);
     expect(musicState('pick', pickAfterBoss(0))).toMatchObject({ track: 'boss', intensity: 0, bossPhase: 1 });
-    expect(musicState('pick', pickAfterBoss(1))).toMatchObject({ track: 'heart', intensity: 0, bossPhase: 1 });
+    expect(musicState('pick', pickAfterBoss(1))).toMatchObject({ track: 'boss', intensity: 0, bossPhase: 1 });
+    expect(musicState('pick', pickAfterBoss(2))).toMatchObject({ track: 'heart', intensity: 0, bossPhase: 1 });
+    expect(musicState('pick', pickAfterBoss(3))).toMatchObject({ track: 'queen', intensity: 0, bossPhase: 1 });
   });
 
   it('does not use the normal rule for the sector after a boss (every rush wave is a boss wave)', () => {
@@ -128,7 +143,7 @@ describe('musicState: Boss Rush', () => {
     const run = rushRun();
     run.rush!.picksLeft = 0;
     run.phase = 'playing';
-    for (const [stage, track] of [[0, 'boss'], [1, 'boss'], [2, 'heart']] as const) {
+    for (const [stage, track] of [[0, 'boss'], [1, 'boss'], [2, 'boss'], [3, 'heart'], [4, 'queen']] as const) {
       run.rush!.stage = stage;
       run.wave = run.rush!.stages[stage];
       expect(musicState('playing', run).track).toBe(track);
@@ -136,7 +151,7 @@ describe('musicState: Boss Rush', () => {
   });
 
   it('is silent once the rush is won or lost', () => {
-    const run = pickAfterBoss(2);
+    const run = pickAfterBoss(4);
     run.phase = 'won';
     expect(musicState('playing', run).track).toBeNull();
     expect(musicState('over', run).track).toBeNull();

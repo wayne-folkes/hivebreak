@@ -3,6 +3,7 @@ import {
   BOSS_POINTS,
   beamBunkerContacts,
   beamHitsBox,
+  bossBoxes,
   bossDefeated,
   bossEntering,
   createBoss,
@@ -52,6 +53,7 @@ import { WAVE_COUNT, WAVES, waveColumns } from './waves';
 import { alienHitSurvived, canBeHit, stepSector3Aliens, stepWarps } from './sector3';
 import { stepWell } from './well';
 import { stepSector4Aliens } from './sector4';
+import { eggGone, queenEgg } from './queen';
 import { pushShips, resetWalls, stepWalls } from './walls';
 
 // A whole run: the phases from the Special choice to a win or loss, and the fixed simulation step
@@ -110,9 +112,36 @@ export const BEAM_BURN_WIDTH = 4;
 /** Boss Rush: upgrade picks taken before the first boss. */
 export const RUSH_START_PICKS = 3;
 /** Boss Rush: a boss beaten faster than its par (seconds, intro included) scores a time bonus. */
-export const RUSH_PAR_SECONDS: Readonly<Record<BossKind, number>> = { broodMother: 60, hiveMind: 90, hiveHeart: 120 };
+export const RUSH_PAR_SECONDS: Readonly<Record<BossKind, number>> = { broodMother: 60, hiveMind: 90, hiveHeart: 120, hiveQueen: 150, hiveWyrm: 90 };
 /** Boss Rush: points for each second under par. */
 export const RUSH_BONUS_PER_SECOND = 50;
+
+/** The wave whose boss a rival can take: the Hive Mind's. */
+export const RIVAL_WAVE = WAVES.findIndex((w) => w.boss === 'hiveMind');
+/** The chance an unlocked rival takes its wave in a normal run. */
+export const RIVAL_CHANCE = 0.5;
+
+/** Boss Rush's bosses in order, each on its wave: the boss waves, with the Hive Wyrm straight after the Hive Mind on the same wave. */
+export const RUSH_BOSSES: readonly { wave: number; boss: BossKind }[] = WAVES.flatMap((w, wave) => {
+  if (w.boss === undefined) return [];
+  const own = { wave, boss: w.boss };
+  return w.boss === 'hiveMind' ? [own, { wave, boss: 'hiveWyrm' as const }] : [own];
+});
+
+/**
+ * The boss fought on `wave`, or undefined for a formation wave: Boss Rush's stage boss, the
+ * run's rival on its wave, else the wave's own boss.
+ */
+export function bossOf(run: RunState, wave = run.wave): BossKind | undefined {
+  if (run.rush) {
+    const i = run.rush.stages.indexOf(wave);
+    if (i < 0) return WAVES[wave]?.boss;
+    // The Hive Mind's wave is played twice (Mind, then Wyrm): the stage decides which.
+    return run.rush.stages[run.rush.stage] === wave ? run.rush.bosses[run.rush.stage] : run.rush.bosses[i];
+  }
+  if (run.rival && run.rival.wave === wave) return run.rival.boss;
+  return WAVES[wave]?.boss;
+}
 
 /**
  * Starts a run waiting in the Special choice, at wave 0 or, for testing, at `firstWave` (an
@@ -152,14 +181,20 @@ export function createRun(seed: number, playerCount = 1, firstWave = 0, options:
     wallTimer: 0,
     mode: options.mode ?? 'normal',
     rush: null,
+    rival: null,
     rng: createRng(seed),
     nextId: 1,
   };
   if (run.mode === 'bossRush') {
     // Boss Rush plays only the boss waves; `firstWave` doesn't apply.
-    const stages = WAVES.flatMap((w, i) => (w.boss !== undefined ? [i] : []));
-    run.rush = { stages, stage: 0, picksLeft: RUSH_START_PICKS, time: 0, stageTime: 0 };
+    const stages = RUSH_BOSSES.map((s) => s.wave);
+    const bosses = RUSH_BOSSES.map((s) => s.boss);
+    run.rush = { stages, bosses, stage: 0, picksLeft: RUSH_START_PICKS, time: 0, stageTime: 0 };
     run.wave = stages[0];
+  } else if (options.rivals?.includes('hiveWyrm') && RIVAL_WAVE >= 0) {
+    // Its own stream, so the roll doesn't shift the run's other randomness.
+    const roll = createRng((seed ^ 0x9e3779b9) >>> 0);
+    if (roll.next() < (options.rivalChance ?? RIVAL_CHANCE)) run.rival = { wave: RIVAL_WAVE, boss: 'hiveWyrm' };
   }
   startWave(run);
   setPhase(run, 'chooseSpecial');
@@ -233,11 +268,12 @@ function startWave(run: RunState): void {
   const def = WAVES[run.wave];
   // Fresh bunkers for the run's first wave and whenever the sector changes; otherwise they carry on.
   // (Boss Rush compares with the boss before, so each boss gets fresh ones.)
-  if (run.bunkers.length === 0 || sectorChanged(run)) run.bunkers = createBunkers(() => run.nextId++);
+  if (run.bunkers.length === 0 || run.rush || sectorChanged(run)) run.bunkers = createBunkers(() => run.nextId++);
   const spawned = spawnFormation(def, () => run.nextId++);
   run.aliens = spawned.aliens;
   run.formation = spawned.formation;
-  run.boss = def.boss ? createBoss(def.boss, () => run.nextId++) : null;
+  const boss = bossOf(run);
+  run.boss = boss ? createBoss(boss, () => run.nextId++) : null;
   run.shots = [];
   run.pickups = [];
   run.beams = [];
@@ -379,6 +415,7 @@ function stepPlaying(run: RunState, inputs: readonly ShipInput[], dt: number, ev
   events.push(...reflectShots(run));
   resolveHitsOnPlayers(run, events);
   stepBossBeams(run, dt, events);
+  stepWyrmContact(run, events);
   // Resin walls push the ships out of them (sector 4).
   stepWalls(run, edt, events);
   pushShips(run);
@@ -660,7 +697,11 @@ function stepAliens(run: RunState, formationWave: boolean, dt: number, realDt: n
   const aliens = run.aliens;
   let kept = 0;
   for (const a of aliens) {
-    if (a.mode === 'free') {
+    if (a.mode === 'free' && a.kind === 'egg') {
+      // The Hive Queen's eggs drift; sector4.ts hatches them.
+      queenEgg(a, dt);
+      if (eggGone(a)) continue;
+    } else if (a.mode === 'free') {
       stepFreeAlien(a, nearestPlayer(run.players, a.x)?.x ?? null, dt);
       if (freeAlienGone(a)) continue;
     } else {
@@ -721,6 +762,21 @@ function stepBossBeams(run: RunState, dt: number, events: RunEvent[]): void {
   }
   if (Math.floor(run.time / BEAM_BURN_SECONDS) === Math.floor((run.time - dt) / BEAM_BURN_SECONDS)) return;
   for (const c of beamBunkerContacts(boss, run.bunkers, contactScratch)) erodeColumn(run.bunkers, c.x, c.y, BEAM_BURN_WIDTH);
+}
+
+/**
+ * The Hive Wyrm's body is solid: a standing coil or its head chews through any bunker it passes
+ * and hurts a ship it touches (its dives come right down to the ships' row).
+ */
+function stepWyrmContact(run: RunState, events: RunEvent[]): void {
+  const boss = run.boss;
+  if (!boss || boss.kind !== 'hiveWyrm' || bossDefeated(boss) || run.freeze > 0) return;
+  for (const box of bossBoxes(boss)) {
+    erodeByRect(run.bunkers, box.x, box.y, box.halfWidth, box.halfHeight);
+    for (const p of run.players) {
+      if (isAlive(p) && p.invulnerable <= 0 && overlaps(box, shipBox(p))) damagePlayer(p, events);
+    }
+  }
 }
 
 /** Scales an enemy shot's speed by the stats of the ship it's nearest to (the slow field). */
@@ -991,8 +1047,8 @@ function resolvePlayerShots(run: RunState, events: RunEvent[]): void {
     if (!boss || !hit) continue;
     shot.hits++;
     if (hit.blocked) {
-      // Stopped by the armour: not a miss, but nothing to reward either.
-      events.push({ type: 'coreBlocked', x: shot.x, y: shot.y });
+      // Stopped by the armour (or a false image of the Queen): not a miss, but nothing to reward either.
+      events.push(hit.mirage ? { type: 'mirageHit', x: shot.x, y: shot.y } : { type: 'coreBlocked', x: shot.x, y: shot.y });
       landVolley(run, shot, false);
       idScratch.add(shot.id);
       continue;
@@ -1075,7 +1131,7 @@ function collectPickup(run: RunState, player: PlayerState, pickup: Pickup, event
  * the final wave, otherwise offer upgrades, with a rare guaranteed after a boss.
  */
 function clearWave(run: RunState, events: RunEvent[]): void {
-  const bossWave = WAVES[run.wave].boss !== undefined;
+  const bossWave = bossOf(run) !== undefined;
   if (run.boss && bossWave) {
     events.push({ type: 'bossKilled', kind: run.boss.kind, x: run.boss.x, y: run.boss.y, points: BOSS_POINTS.core });
     run.score += BOSS_POINTS.core;
@@ -1099,7 +1155,7 @@ function clearWave(run: RunState, events: RunEvent[]): void {
   let lastWave = run.wave >= WAVE_COUNT - 1;
   if (rush) {
     // A boss beaten under par scores a bonus for each second to spare.
-    const par = RUSH_PAR_SECONDS[WAVES[run.wave].boss ?? 'broodMother'];
+    const par = RUSH_PAR_SECONDS[rush.bosses[rush.stage] ?? 'broodMother'];
     if (rush.stageTime < par) {
       const points = Math.round((par - rush.stageTime) * RUSH_BONUS_PER_SECOND);
       run.score += points;

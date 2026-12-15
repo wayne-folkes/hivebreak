@@ -30,7 +30,7 @@ import { BossBeamView, rayToFieldEdge } from './bossbeams';
 import { VEIN_STUMP_SCALE, bayGlowName, bossPartNames, corePulse, HEART_PULSE_SECONDS, heartBeatSwell, heartIdle, heartPulse, hiveCorePulse, hiveGlowScale, launchWarning, veinsStanding } from './bossparts';
 import { BunkerView } from './bunkerview';
 import { ACID_HALF_WIDTH } from '../game/hazards';
-import { ARC_SPARK, BOSS_DEATH_SECONDS, Effects, PINCER_TRAIL, POWER_UP_COLOR, REINFORCE_SPARK, SEGMENT_SHARDS, SHIELD_SPARK, VEIN_SHARDS, WELL_SPARK } from './effects';
+import { ARC_SPARK, BOSS_DEATH_SECONDS, Effects, PINCER_TRAIL, POWER_UP_COLOR, QUEEN_SPARK, REINFORCE_SPARK, SEGMENT_SHARDS, SHIELD_SPARK, VEIN_SHARDS, WELL_SPARK, WYRM_SPARK } from './effects';
 import { approachAngle, Tracker } from './interp';
 import { MendLinks } from './mendlinks';
 import type { Sample } from './interp';
@@ -44,6 +44,8 @@ import { StunMarkers } from './stun';
 import { TILT_DEG, createTiltCamera, placeTiltCamera } from './tilt';
 import { WellView } from './wellview';
 import { StingLines } from './stinglines';
+import { wingsStanding } from '../game/queen';
+import { WYRM_DOWN_SECONDS, WYRM_MARK_SECONDS } from '../game/wyrm';
 import { WallView } from './wallview';
 import { WARP_GHOST_SECONDS, ghostScale, warpProgress, warpScale, warpTint } from './warp';
 
@@ -289,6 +291,18 @@ export class GameView {
   private hiveGlow: Group | null = null;
   /** The Hive Heart's shield (while a vein stands) and the halo behind it once it is exposed. */
   private heartShield: Group | null = null;
+  /** The Hive Queen: her wings' shield, her two false images, how long all three flicker after a shuffle, and each image's shimmer after a hit. */
+  private queenShield: Group | null = null;
+  private queenImages: Model[] = [];
+  private queenFlicker = 0;
+  /** The Hive Wyrm's dive mark on the ships' row, and seconds left on it (0: none). */
+  private wyrmMark: Group | null = null;
+  private wyrmMarkLeft = 0;
+  private wyrmMarkX = 0;
+  /** The head's turn toward its line, eased so it doesn't snap: facing (1 right, -1 left) and tilt. */
+  private wyrmFacing = 1;
+  private wyrmTilt = 0;
+  private readonly queenShimmer = [0, 0];
   private heartHalo: { group: Group; disc: MeshBasicMaterial; ring: MeshBasicMaterial } | null = null;
   /** Seconds since the Heart's last beat (a large number before the first). */
   private heartAge = 10;
@@ -721,6 +735,29 @@ export class GameView {
         if (e.part === 'core') this.effects.sparksIn(e.x, e.y, CORE_FIRE, 5, 60);
         else this.effects.sparks(e.x, e.y);
         break;
+      case 'queenShuffle':
+        this.queenFlicker = 0.3;
+        if (run.boss) for (const x of [e.x, ...e.decoys]) this.effects.sparksIn(x, run.boss.y, QUEEN_SPARK, 4, 40);
+        break;
+      case 'wyrmDive':
+        if (e.state === 'mark') {
+          this.wyrmMarkLeft = WYRM_MARK_SECONDS + WYRM_DOWN_SECONDS;
+          this.wyrmMarkX = e.x;
+        } else {
+          this.wyrmMarkLeft = 0;
+          this.effects.wyrmStrike(e.x, e.y);
+        }
+        break;
+      case 'mirageHit': {
+        const decoys = run.boss?.queenDecoys ?? [];
+        let best = 0;
+        decoys.forEach((x, i) => {
+          if (Math.abs(x - e.x) < Math.abs(decoys[best] - e.x)) best = i;
+        });
+        this.queenShimmer[best] = 0.25;
+        this.effects.sparksIn(e.x, e.y, QUEEN_SPARK, 4, 45);
+        break;
+      }
       case 'coreBlocked':
         // A shot (or the laser) the shielded core stopped: the shield flares.
         this.bossShieldFlash = 0.2;
@@ -752,7 +789,7 @@ export class GameView {
         break;
       case 'bossPhase':
         if (run.boss) {
-          const red = run.boss.kind === 'hiveMind' || (run.boss.kind === 'hiveHeart' && e.phase >= 3);
+          const red = run.boss.kind === 'hiveMind' || ((run.boss.kind === 'hiveHeart' || run.boss.kind === 'hiveQueen') && e.phase >= 3);
           this.effects.wave(run.boss.x, run.boss.y, 6, red ? 150 : 120, 0.45, 3, red ? 0xff5a5a : 0xff56da);
           this.effects.waveFlash(red ? 0xff5a5a : 0xff56da, 0.22, 0.35);
         }
@@ -760,6 +797,11 @@ export class GameView {
       case 'bossKilled':
         this.bossDying = 0;
         if (e.kind === 'hiveHeart') this.effects.bigExplosion(e.x, e.y, HEART_BLAST_HALF_WIDTH, HEART_BLAST_HALF_HEIGHT, 'heart');
+        else if (e.kind === 'hiveQueen') this.effects.bigExplosion(e.x, e.y, QUEEN_BLAST_HALF_WIDTH, QUEEN_BLAST_HALF_HEIGHT, true);
+        else if (e.kind === 'hiveWyrm') {
+          this.effects.bigExplosion(e.x, e.y, WYRM_BLAST_HALF_SIZE, WYRM_BLAST_HALF_SIZE, true);
+          this.effects.sparksIn(e.x, e.y, WYRM_SPARK, 12, 90);
+        }
         else if (e.kind === 'hiveMind') this.effects.bigExplosion(e.x, e.y, HIVE_BLAST_HALF_SIZE, HIVE_BLAST_HALF_SIZE, true);
         else this.effects.bigExplosion(e.x, e.y, BOSS_BLAST_HALF_WIDTH);
         break;
@@ -1246,14 +1288,17 @@ export class GameView {
 
   private hideBoss(): void {
     for (const model of Object.values(this.bossModels)) model.holder.visible = false;
+    for (const image of this.queenImages) image.holder.visible = false;
     if (this.bossShield) this.bossShield.visible = false;
+    if (this.wyrmMark) this.wyrmMark.visible = false;
+    this.wyrmMarkLeft = 0;
     this.bossBeams.clear();
   }
 
   private bossModelFor(kind: BossKind): Model {
     let model = this.bossModels[kind];
     if (!model) {
-      model = this.kit.create(kind === 'hiveHeart' ? 'hive_heart' : kind === 'hiveMind' ? 'hive_mind' : 'brood_mother');
+      model = this.kit.create(kind === 'hiveWyrm' ? 'hive_wyrm' : kind === 'hiveQueen' ? 'hive_queen' : kind === 'hiveHeart' ? 'hive_heart' : kind === 'hiveMind' ? 'hive_mind' : 'brood_mother');
       this.scene.add(model.holder);
       if (kind === 'hiveHeart') {
         // The shield the veins hold up round the heart, and the halo behind it once it is exposed.
@@ -1268,6 +1313,30 @@ export class GameView {
         model.holder.add(shield, halo);
         this.heartShield = shield;
         this.heartHalo = { group: halo, disc, ring };
+      } else if (kind === 'hiveQueen') {
+        // The shield her wings hold up round her body, and her two false images for the mirror court.
+        const shield = hexShell(QUEEN_SHIELD_RADIUS, 0x9dfafd, 0x52ddeb, 0.1);
+        shield.position.set(0, -2, 10.6);
+        model.holder.add(shield);
+        this.queenShield = shield;
+        this.queenImages = [0, 1].map(() => {
+          const image = this.kit.create('hive_queen');
+          image.holder.visible = false;
+          this.scene.add(image.holder);
+          return image;
+        });
+      } else if (kind === 'hiveWyrm') {
+        // No shield: its coils are in the way by being in the way. The dive mark lives in the scene.
+        const mark = new Group();
+        const red = new MeshBasicMaterial({ color: 0xff5a5a });
+        mark.add(
+          new Mesh(new RingGeometry(WYRM_MARK_RADIUS - 1.6, WYRM_MARK_RADIUS, 16), red),
+          new Mesh(new BoxGeometry(1.4, WYRM_MARK_RADIUS * 2 + 6, 0.5), red),
+        );
+        mark.position.set(0, SHIP_Y, 1);
+        mark.visible = false;
+        this.scene.add(mark);
+        this.wyrmMark = mark;
       } else if (kind === 'hiveMind') {
         // The phase 3 glow: a red-pink disc and ring behind the core.
         const glow = new Group();
@@ -1335,7 +1404,11 @@ export class GameView {
     model.holder.position.set(x, y, 0);
 
     const dying = this.bossDying >= 0;
-    if (boss.kind === 'hiveHeart') this.drawHeart(boss, model, dying, dead, dt);
+    if (boss.kind !== 'hiveQueen') for (const image of this.queenImages) image.holder.visible = false;
+    if (boss.kind !== 'hiveWyrm' && this.wyrmMark) this.wyrmMark.visible = false;
+    if (boss.kind === 'hiveQueen') this.drawQueen(boss, model, y, dying, dead, dt);
+    else if (boss.kind === 'hiveWyrm') this.drawWyrm(boss, model, dying, dead, dt);
+    else if (boss.kind === 'hiveHeart') this.drawHeart(boss, model, dying, dead, dt);
     else if (boss.kind === 'hiveMind') this.drawHive(run, boss, model, x, y, dying, dead, dt);
     else this.drawBrood(boss, model, dying, dead);
     model.setLook(this.look);
@@ -1343,7 +1416,151 @@ export class GameView {
     if (boss.stun > 0 && !dying) {
       const hiveMind = boss.kind === 'hiveMind';
       const heart = boss.kind === 'hiveHeart';
-      this.stun.add(x, y + (heart ? 24 : hiveMind ? 30 : 17), heart ? 30 : hiveMind ? 28 : 38, 7, this.time, 0);
+      const queen = boss.kind === 'hiveQueen';
+      const wyrm = boss.kind === 'hiveWyrm';
+      this.stun.add(x, y + (wyrm ? 14 : queen ? 26 : heart ? 24 : hiveMind ? 30 : 17), wyrm ? 16 : queen ? 34 : heart ? 30 : hiveMind ? 28 : 38, 7, this.time, 0);
+    }
+  }
+
+  /**
+   * The Hive Queen: her wings beat (a cut wing goes dark and droops), the wings' shield shows round
+   * her body while one stands, her egg sac glows before she lays, and her crown flares in phase 3.
+   * In the mirror court her two false images stand on the other spots, beating in step with her;
+   * a shuffle flickers all three, and a shot meeting an image makes it shimmer.
+   */
+  private drawQueen(boss: BossState, model: Model, y: number, dying: boolean, dead: boolean, dt: number): void {
+    const t = this.enemyTime;
+    this.queenFlicker = Math.max(0, this.queenFlicker - dt);
+    const decoys = boss.queenDecoys ?? [];
+    const flickering = this.queenFlicker > 0 && Math.floor(this.time * 30) % 2 === 0;
+    const active = !bossEntering(boss) && boss.stun <= 0 && !dead;
+    const laying = active && boss.launchTimer < QUEEN_LAY_WARNING_SECONDS;
+    const pose = (m: Model, real: boolean, phaseShift: number) => {
+      const parts = m.parts;
+      const flap = Math.sin(t * (boss.phase >= 3 ? 9 : 6) + phaseShift) * 0.14;
+      for (let i = 0; i < boss.parts.length; i++) {
+        const part = boss.parts[i];
+        const name = this.bossNames[i];
+        if (part.kind !== 'wing') continue;
+        const node = parts[name];
+        if (!node) continue;
+        const side = name === 'wing_L' ? 1 : -1;
+        const alive = part.hp > 0;
+        m.setPartWreck(name, !alive);
+        node.rotation.z = alive ? side * flap : side * -0.45;
+        node.scale.setScalar(alive ? 1 : 0.8);
+        m.setPartFlash(name, real && alive && part.flash > 0);
+      }
+      if (parts.abdomen) parts.abdomen.rotation.z = Math.sin(t * 1.4 + phaseShift) * 0.08;
+      if (parts.sac) {
+        const blink = laying && Math.floor(this.time * 10) % 2 === 0;
+        m.setPartFlash('sac', blink);
+        parts.sac.scale.setScalar(laying ? 1.25 : 1);
+      }
+      if (parts.crown) {
+        m.setPartFlash('crown', boss.phase >= 3 && Math.floor(this.time * 4) % 2 === 0);
+        parts.crown.rotation.z = Math.sin(t * 2 + phaseShift) * 0.05;
+      }
+      m.body.rotation.y = Math.sin(t * 0.9 + phaseShift) * 0.06;
+    };
+    const core = boss.parts[boss.parts.length - 1];
+    if (dying) {
+      model.setFlash(Math.floor(this.bossDying * 12) % 3 === 0);
+    } else {
+      pose(model, true, 0);
+      const hurt = core.flash > 0 && core.hp > 0 && !dead;
+      for (const name of QUEEN_BODY_PARTS) model.setPartFlash(name, hurt);
+    }
+    model.holder.visible = !flickering || dying;
+
+    this.queenImages.forEach((image, i) => {
+      const x = decoys[i];
+      const show = !dying && x !== undefined;
+      image.holder.visible = show && !flickering && !(this.queenShimmer[i] > 0 && Math.floor(this.time * 40) % 2 === 0);
+      this.queenShimmer[i] = Math.max(0, this.queenShimmer[i] - dt);
+      if (!show) return;
+      image.holder.position.set(x, y, 0);
+      pose(image, false, 0);
+      image.setLook(this.look);
+    });
+
+    const shield = this.queenShield;
+    if (shield) {
+      const up = !dying && wingsStanding(boss);
+      shield.visible = up;
+      if (up) {
+        const flare = this.bossShieldFlash > 0;
+        shield.rotation.z = Math.PI / 6 + this.time * 0.9;
+        shield.scale.setScalar((flare ? 1.15 : 1) + 0.04 * Math.sin(this.time * 9));
+      }
+    }
+  }
+
+  /**
+   * The Hive Wyrm: each coil's node goes where its part is (they follow the head's trail), a shot-off
+   * coil is gone, the head turns along the line of its body with its jaws working, and a dive's
+   * mark blinks on the ships' row until the head comes down.
+   */
+  private drawWyrm(boss: BossState, model: Model, dying: boolean, dead: boolean, dt: number): void {
+    const t = this.enemyTime;
+    const parts = model.parts;
+    let first: { dx: number; dy: number } | null = null;
+    for (let i = 0; i < boss.parts.length; i++) {
+      const part = boss.parts[i];
+      if (part.kind !== 'coil') continue;
+      const node = parts[this.bossNames[i]];
+      if (!node) continue;
+      const alive = part.hp > 0;
+      node.visible = alive;
+      if (!alive) continue;
+      if (!first) first = part;
+      node.position.set(part.dx, part.dy, 0);
+      // A slow ripple runs down the body.
+      node.rotation.z = Math.sin(t * 5 - i * 0.7) * 0.25;
+      model.setPartFlash(this.bossNames[i], !dying && part.flash > 0);
+    }
+    // Turn the head toward the way it's going: away from its first coil (or keep its last turn).
+    if (first && Math.hypot(first.dx, first.dy) > 1) {
+      const facing = first.dx <= 0 ? 1 : -1;
+      const tilt = Math.max(-WYRM_MAX_TILT, Math.min(WYRM_MAX_TILT, facing === 1 ? Math.atan2(-first.dy, -first.dx) : -Math.atan2(-first.dy, first.dx)));
+      this.wyrmFacing = facing;
+      const k = Math.min(1, dt * 10);
+      this.wyrmTilt += (tilt - this.wyrmTilt) * k;
+    }
+    const cos = Math.cos(this.wyrmTilt);
+    const sin = Math.sin(this.wyrmTilt);
+    const snap = boss.wyrmDive && boss.wyrmDive.state !== 'up' ? 0.35 : 0.12 + 0.1 * Math.sin(t * 7);
+    for (const name of WYRM_HEAD_PARTS) {
+      const node = parts[name];
+      if (!node) continue;
+      const base = (node.userData.base ??= { x: node.position.x, y: node.position.y, sx: node.scale.x }) as { x: number; y: number; sx: number };
+      const bx = base.x * this.wyrmFacing;
+      node.position.x = bx * cos - base.y * sin;
+      node.position.y = bx * sin + base.y * cos;
+      node.scale.x = base.sx * this.wyrmFacing;
+      const jaw = name === 'jaw_L' ? 1 : name === 'jaw_R' ? -1 : 0;
+      node.rotation.z = this.wyrmTilt + jaw * snap * this.wyrmFacing;
+    }
+    const head = boss.parts[boss.parts.length - 1];
+    if (dying) {
+      model.setFlash(Math.floor(this.bossDying * 12) % 3 === 0);
+    } else {
+      const hurt = head.flash > 0 && head.hp > 0 && !dead;
+      model.setPartFlash('head', hurt);
+      const angry = boss.phase >= 3 && Math.floor(this.time * 4) % 2 === 0;
+      model.setPartFlash('eye_L', angry);
+      model.setPartFlash('eye_R', angry);
+    }
+
+    const mark = this.wyrmMark;
+    if (mark) {
+      this.wyrmMarkLeft = Math.max(0, this.wyrmMarkLeft - dt);
+      const show = this.wyrmMarkLeft > 0 && !dying && !dead;
+      mark.visible = show && Math.floor(this.time * 12) % 2 === 0;
+      if (show) {
+        mark.position.x = this.wyrmMarkX;
+        mark.rotation.z = this.time * 3;
+      }
     }
   }
 
@@ -1596,6 +1813,16 @@ export class GameView {
 const EMITTERS = ['emitter_L', 'emitter_R'] as const;
 const MUZZLES = ['muzzle_L', 'muzzle_R'] as const;
 const COILS = ['coil_L', 'coil_R'] as const;
+/** The Hive Queen: the shield's radius round her body, her death blast, the parts that flash when her body is hit, and how long before an egg her sac glows. */
+const QUEEN_SHIELD_RADIUS = 18;
+const WYRM_BLAST_HALF_SIZE = 20;
+const WYRM_MARK_RADIUS = 9;
+const WYRM_MAX_TILT = 0.9;
+const WYRM_HEAD_PARTS = ['head', 'eye_L', 'eye_R', 'jaw_L', 'jaw_R'] as const;
+const QUEEN_BLAST_HALF_WIDTH = 46;
+const QUEEN_BLAST_HALF_HEIGHT = 20;
+const QUEEN_BODY_PARTS = ['body', 'head', 'abdomen'] as const;
+const QUEEN_LAY_WARNING_SECONDS = 0.8;
 
 /** Blasts at least this big (the Pulse Bomb's field-wide one) are played by their Special, not as a bomb-on-kill burst. */
 const BIG_BLAST = 100;

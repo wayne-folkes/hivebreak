@@ -21,7 +21,9 @@ MODELS = [("player", "player"), ("drone", "drone"), ("warden", "warden"),
           ("missile", "missile"), ("well", "well"),
           ("warper", "warper"), ("mender", "mender"), ("mine", "mine"), ("acid_drop", "acid_drop"),
           ("hive_heart", "hive_heart"),
-          ("egg", "egg"), ("stinger", "stinger"), ("arc", "arc"), ("siege", "siege")]
+          ("egg", "egg"), ("stinger", "stinger"), ("arc", "arc"), ("siege", "siege"),
+          ("hive_queen", "hive_queen"),
+          ("hive_wyrm", "hive_wyrm")]
 
 
 def main():

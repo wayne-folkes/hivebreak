@@ -326,8 +326,8 @@ describe('specialPrompt', () => {
 });
 
 describe('Boss Rush labels', () => {
-  it('counts three bosses', () => {
-    expect(RUSH_BOSS_COUNT).toBe(3);
+  it('counts five bosses (the Hive Wyrm joins after the Hive Mind)', () => {
+    expect(RUSH_BOSS_COUNT).toBe(5);
   });
 
   it('writes the clear timer as m:ss', () => {
@@ -374,6 +374,9 @@ describe('Boss Rush labels', () => {
   it('turns a Boss Rush record into a list row', () => {
     const record: RushRecord = { score: 12500, time: 245.7, bosses: 2, won: false, date: '2026-10-29T12:00:00' };
     expect(rushRecordRowText(0, record)).toEqual({ rank: '1', score: '012500', time: '4:05', bosses: '2/3', date: formatDate(record.date) });
+    // A rush saved before the Queen and the Wyrm keeps its out-of-three count; newer ones say theirs.
     expect(rushRecordRowText(4, { ...record, bosses: 3, won: true }).bosses).toBe('3/3');
+    expect(rushRecordRowText(1, { ...record, bosses: 4, total: 5 }).bosses).toBe('4/5');
+    expect(rushRecordRowText(2, { ...record, bosses: 5, total: 5, won: true }).bosses).toBe('5/5');
   });
 });

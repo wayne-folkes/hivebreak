@@ -21,6 +21,7 @@ import {
   loadProgress,
   saveProgress,
   unlockedShips,
+  unlockedRivals,
   unlockedUpgrades,
 } from './game/progress';
 import type { MilestoneDef, Progress } from './game/progress';
@@ -229,12 +230,14 @@ const live = (): boolean => mode === 'playing' && !paused;
 /**
  * Dev server only, for testing: `?wave=5` starts real runs at that wave (1-based), and
  * `?charged` starts them with a full Special meter. `?rush` starts a Boss Rush with everything
- * unlocked (progress is not saved), `?unlockAll` just unlocks everything. Production builds drop all of them.
+ * unlocked (progress is not saved), `?unlockAll` just unlocks everything, and `?rival` makes an
+ * unlocked rival (the Hive Wyrm) always take its wave. Production builds drop all of them.
  */
 const DEV_PARAMS = import.meta.env.DEV ? new URLSearchParams(location.search) : null;
 const DEV_WAVE = Number(DEV_PARAMS?.get('wave'));
 const DEV_FIRST_WAVE = Number.isFinite(DEV_WAVE) && DEV_WAVE >= 1 ? DEV_WAVE - 1 : 0;
 const DEV_CHARGED = DEV_PARAMS?.has('charged') ?? false;
+const DEV_RIVAL = DEV_PARAMS?.has('rival') ?? false;
 /** `?unlockAll`: everything counts as unlocked this session, and progress is not saved. */
 const DEV_RUSH = DEV_PARAMS?.has('rush') ?? false;
 /** `?rush` also unlocks everything, so it can open straight onto a Boss Rush's ship card. */
@@ -269,7 +272,13 @@ function settleRun(): readonly MilestoneDef[] {
 function newRun(seed: number): void {
   run = demo()
     ? createRun(seed, 1, 0)
-    : createRun(seed, 1, DEV_FIRST_WAVE, { mode: runMode, ships: [runShip], upgrades: unlockedUpgrades(progress) });
+    : createRun(seed, 1, DEV_FIRST_WAVE, {
+        mode: runMode,
+        ships: [runShip],
+        upgrades: unlockedUpgrades(progress),
+        rivals: unlockedRivals(progress),
+        ...(DEV_RIVAL ? { rivalChance: 1 } : {}),
+      });
   // The title demo picks its Special itself, silently; a real run waits for the Special card.
   if (demo()) chooseSpecial(run, SPECIAL_IDS[seed % SPECIAL_IDS.length]);
   accumulator = 0;
@@ -407,7 +416,7 @@ function saveRun(): number {
   const date = new Date().toISOString();
   const won = run.phase === 'won';
   if (run.rush) {
-    const { rank } = addRushRecord(storage, { score: run.score, time: run.rush.time, bosses: rushBossesBeaten(run), won, date });
+    const { rank } = addRushRecord(storage, { score: run.score, time: run.rush.time, bosses: rushBossesBeaten(run), total: run.rush.stages.length, won, date });
     savedRank = rank;
     hud.setBest(bestRushScore(storage));
     return rank;

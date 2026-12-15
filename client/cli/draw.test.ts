@@ -10,7 +10,7 @@ import type { Layout } from './layout';
 import { ALIEN_COLOUR, MINE_RED, MINE_STEEL, SHIP_COLOUR, WARPER_TEAL } from './sprites';
 import { SHIP_Y } from '../src/game/player';
 import { WARP_SECONDS } from '../src/game/sector3';
-import { chooseSpecial, createRun, pickUpgrade, stepRun } from '../src/game/run';
+import { RIVAL_WAVE, chooseSpecial, createRun, pickUpgrade, stepRun } from '../src/game/run';
 import { HEART_PARTS } from '../src/game/heart';
 import type { RunEvent, RunState, ShipId, ShipInput } from '../src/game/types';
 import { formatScore } from '../src/ui/format';
@@ -710,6 +710,52 @@ describe('the Hive Heart', () => {
   });
 });
 
+describe('the Hive Wyrm in the view', () => {
+  function wyrmRun(): RunState {
+    const run = createRun(4, 1, RIVAL_WAVE, { rivals: ['hiveWyrm'], rivalChance: 1, ships: ['breaker'] });
+    chooseSpecial(run, 'pulseBomb');
+    run.players[0].lives = 99;
+    step(run, 6);
+    return run;
+  }
+
+  it('draws its coils along the body and its head, and drops a shot-off coil', () => {
+    const run = wyrmRun();
+    const boss = run.boss!;
+    const coil = boss.parts[3];
+    const at = toPixel(boss.x + coil.dx, boss.y + coil.dy);
+    const teal = 0x2e8a6a;
+    const near = (f: Frame) => [teal, 0x1e5c48, 0xd8e8b8].some((c) => hasColour(f, MIN, c, at.px - 1, at.py - 1, at.px + 1, at.py + 1));
+    expect(near(render(new FieldView(), run, MIN))).toBe(true);
+    const head = toPixel(boss.x, boss.y);
+    const frame = render(new FieldView(), run, MIN);
+    expect([teal, 0x1e5c48, 0x9cff6a].some((c) => hasColour(frame, MIN, c, head.px - 2, head.py - 2, head.px + 2, head.py + 2))).toBe(true);
+    // Shot off, and nothing else on that spot (move the body clear of it first).
+    coil.hp = 0;
+    boss.x += 200;
+    expect(near(render(new FieldView(), run, MIN))).toBe(false);
+  });
+
+  it("blinks a red mark on the ships' row where a dive will land", () => {
+    const run = wyrmRun();
+    const view = new FieldView();
+    view.events([{ type: 'wyrmDive', state: 'mark', x: 20, y: SHIP_Y }], run);
+    const p = toPixel(20, SHIP_Y);
+    let seen = false;
+    for (let i = 0; i < 12 && !seen; i++) {
+      seen = hasColour(render(view, run, MIN, HUD, 1 / 60), MIN, 0xff5a5a, p.px - 5, p.py - 6, p.px + 5, p.py + 6);
+      run.time += 1 / 60;
+    }
+    expect(seen).toBe(true);
+    // Once it strikes, the mark is gone.
+    view.events([{ type: 'wyrmDive', state: 'strike', x: 20, y: SHIP_Y + 6 }], run);
+    for (let i = 0; i < 12; i++) {
+      expect(hasColour(render(view, run, MIN, HUD, 1 / 60), MIN, 0xff5a5a, p.px - 5, p.py - 9, p.px + 5, p.py - 7)).toBe(false);
+      run.time += 1 / 60;
+    }
+  });
+});
+
 describe('Boss Rush in the view', () => {
   function rushRun(): RunState {
     const run = createRun(11, 1, 0, { mode: 'bossRush', ships: ['breaker'] });
@@ -718,27 +764,38 @@ describe('Boss Rush in the view', () => {
     return run;
   }
 
-  it('shows BOSS n/3 and the clear timer in the top line instead of the wave', () => {
+  it('shows BOSS n/5 and the clear timer in the top line instead of the wave', () => {
     const run = rushRun();
     run.rush!.time = 75.4;
     const top = rowText(render(new FieldView(), run, MIN), MIN.topRow);
-    expect(top).toContain('BOSS 1/3');
+    expect(top).toContain('BOSS 1/5');
     expect(top).toContain('TIME 1:');
     expect(top).not.toContain('WAVE');
     run.rush!.stage = 2;
     run.rush!.time = 125.9;
     const later = rowText(render(new FieldView(), run, MIN), MIN.topRow);
-    expect(later).toContain('BOSS 3/3');
+    expect(later).toContain('BOSS 3/5');
     expect(later).toContain('TIME 2:05');
   });
 
-  it('opens a boss with a BOSS n/3 banner naming it, not a wave or sector banner', () => {
+  it('opens a boss with a BOSS n/5 banner naming it, not a wave or sector banner', () => {
     const run = rushRun();
     const view = new FieldView();
     view.events([{ type: 'sectorStart', sector: 2 }, { type: 'waveStart', wave: run.wave }], run);
     const text = allText(render(view, run, MIN));
-    expect(text).toContain('B O S S   1 / 3');
+    expect(text).toContain('B O S S   1 / 5');
     expect(text).toContain('BROOD MOTHER');
+  });
+
+  it("names the Hive Wyrm on its banner, though it plays on the Hive Mind's wave", () => {
+    const run = rushRun();
+    run.rush!.stage = 2;
+    run.wave = run.rush!.stages[2];
+    const view = new FieldView();
+    view.events([{ type: 'waveStart', wave: run.wave }], run);
+    const text = allText(render(view, run, MIN));
+    expect(text).toContain('B O S S   3 / 5');
+    expect(text).toContain('HIVE WYRM');
   });
 
   it('a normal run still shows the wave', () => {

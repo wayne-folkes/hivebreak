@@ -366,7 +366,7 @@ export interface BossBeam {
   timeLeft: number;
 }
 
-export type BossKind = 'broodMother' | 'hiveMind' | 'hiveHeart';
+export type BossKind = 'broodMother' | 'hiveMind' | 'hiveHeart' | 'hiveQueen' | 'hiveWyrm';
 
 /** The pieces of a boss you can shoot. Plates shield the core; bays launch Drones. */
 /**
@@ -374,7 +374,7 @@ export type BossKind = 'broodMother' | 'hiveMind' | 'hiveHeart';
  * Hive Mind: ring segments orbit the core and block shots that don't pass through a gap.
  * Hive Heart: four veins feed and shield the heart (its core) until they are cut.
  */
-export type BossPartKind = 'plate' | 'bay' | 'core' | 'segment' | 'vein';
+export type BossPartKind = 'plate' | 'bay' | 'core' | 'segment' | 'vein' | 'wing' | 'coil';
 
 export interface BossPart {
   id: number;
@@ -428,6 +428,21 @@ export interface BossState {
   /** Hive Heart, phase 3: seconds until the echo ring follows the beat's ring (0 or absent: none pending), and that ring's gap angle, radians. */
   heartEcho?: number;
   heartEchoGap?: number;
+  /** Hive Queen: which wing fans next (0 left, 1 right). */
+  queenWing?: number;
+  /** Hive Queen, phase 2: the false images' x (the real one is at x); empty otherwise. */
+  queenDecoys?: number[];
+  /** Hive Queen, phase 2: seconds until the images trade places, and which image fires next. */
+  queenShuffle?: number;
+  queenImage?: number;
+  /** Hive Queen, phase 3: the sweeping spray's angle (radians) and the way it is turning. */
+  queenSpray?: number;
+  queenSprayDir?: 1 | -1;
+  /** Hive Wyrm: the figure eight's path parameter (radians), the head's trail (x, y pairs, oldest first), a dive under way, and seconds to the next. */
+  wyrmT?: number;
+  wyrmTrail?: number[];
+  wyrmDive?: { state: 'mark' | 'down' | 'up'; timeLeft: number; x: number; fromX: number; fromY: number } | null;
+  wyrmDiveTimer?: number;
 }
 
 /**
@@ -557,8 +572,10 @@ export type RunMode = 'normal' | 'bossRush';
 
 /** Boss Rush's progress through its bosses. */
 export interface RushState {
-  /** The wave indices it plays, in order (the boss waves). */
+  /** The wave indices it plays, in order (the boss waves; the Hive Wyrm plays on the Hive Mind's wave). */
   stages: readonly number[];
+  /** The boss of each stage. */
+  bosses: readonly BossKind[];
   /** Index into `stages` of the boss being fought (or next). */
   stage: number;
   /** Upgrade picks still to take before the first boss. */
@@ -577,6 +594,10 @@ export interface RunOptions {
   ships?: readonly ShipId[];
   /** The upgrades the run may offer (default: every upgrade). */
   upgrades?: readonly UpgradeId[];
+  /** Rival bosses unlocked (the Hive Wyrm): each has an even chance of taking its wave in a normal run. */
+  rivals?: readonly BossKind[];
+  /** The chance an unlocked rival takes its wave, 0 to 1 (default RIVAL_CHANCE; testing can force it). */
+  rivalChance?: number;
 }
 
 /**
@@ -640,6 +661,8 @@ export interface RunState {
   mode: RunMode;
   /** Boss Rush's progress, or null in a normal run. */
   rush: RushState | null;
+  /** A rival boss that takes the place of a wave's usual boss this run (rolled at the start), or null. */
+  rival: { wave: number; boss: BossKind } | null;
   rng: Rng;
   /** The next id to hand out to a shot, alien, pickup or boss part. */
   nextId: number;
@@ -700,6 +723,11 @@ export type RunEvent =
   | { type: 'stingerFired'; alienId: number; x: number; y: number; angle: number }
   | { type: 'resinWall'; wallId: number; side: -1 | 1; state: 'warn' | 'grow' | 'shrink' | 'end' }
   | { type: 'reinforcements'; count: number }
+  // The Hive Queen: her images took new spots (x is the real one; decoys empty once they merge), and a shot met a false image.
+  | { type: 'queenShuffle'; x: number; decoys: readonly number[] }
+  | { type: 'mirageHit'; x: number; y: number }
+  // The Hive Wyrm dives: the ship's spot is marked (x on the ship's row), then the head strikes at the bottom of its swoop.
+  | { type: 'wyrmDive'; state: 'mark' | 'strike'; x: number; y: number }
   // Boss Rush: a boss beaten under par scores a time bonus.
   | { type: 'rushBonus'; stage: number; seconds: number; points: number }
   | { type: 'won' }
