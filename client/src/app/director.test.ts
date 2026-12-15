@@ -22,10 +22,10 @@ describe('musicState: which track', () => {
     expect(musicState('special', run).track).toBe('title');
   });
 
-  it('plays the sector track by the wave, switching to sector 2 at wave 6 and sector 3 at wave 11', () => {
+  it('plays the sector track by the wave, switching to sector 2 at wave 6, sector 3 at wave 11 and sector 4 at wave 16', () => {
     for (let wave = 0; wave < WAVE_COUNT; wave++) {
       const def = WAVES[wave];
-      const expected = def.boss === 'hiveHeart' ? 'heart' : def.boss ? 'boss' : def.sector === 1 ? 'sector1' : def.sector === 2 ? 'sector2' : 'sector3';
+      const expected = def.boss === 'hiveHeart' ? 'heart' : def.boss ? 'boss' : def.sector === 1 ? 'sector1' : def.sector === 2 ? 'sector2' : def.sector === 3 ? 'sector3' : 'sector4';
       expect(musicState('playing', runAt(wave)).track).toBe(expected);
     }
     expect(musicState('playing', runAt(4)).track).toBe('boss');
@@ -35,6 +35,8 @@ describe('musicState: which track', () => {
     expect(musicState('playing', runAt(10)).track).toBe('sector3');
     expect(musicState('playing', runAt(13)).track).toBe('sector3');
     expect(musicState('playing', runAt(14)).track).toBe('heart');
+    expect(musicState('playing', runAt(15)).track).toBe('sector4');
+    expect(musicState('playing', runAt(18)).track).toBe('sector4');
   });
 
   it('plays the boss track from the boss wave intro on', () => {

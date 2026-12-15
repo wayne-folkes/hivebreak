@@ -22,6 +22,11 @@ export const PALETTE: readonly number[] = [
   // shades, gold and its dark shade, the acid stars, and the Warper's teal with a dark shade.
   0x090f05, 0x0f1a08, 0x18290c, 0x253f10, 0xc6f23c, 0x8db52a, 0x4f6e18, 0xf5c542,
   0x8a6a1a, 0x3a4a1e, 0x76902c, 0x3fe8d0, 0x1d8a7c,
+  // Sector 4 (appended too): the indigo sky, the three nebula levels, pearl and its rose-gold in
+  // three shades, the Stinger's sting pink, the resin's amber with a dark shade, the lilac stars,
+  // and the Arc's electric blue.
+  0x0a0618, 0x150c2c, 0x221547, 0x30205e, 0xeae0f5, 0xd98aae, 0x8a3f64, 0xff7ab8,
+  0xd9973a, 0x6e4216, 0x9a7ac8, 0x2d7fd9,
 ];
 
 /** Channel weights for colour distance: green counts most, blue least. */

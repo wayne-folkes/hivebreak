@@ -1,4 +1,4 @@
-"""Ship icons for the UI: 32x32 transparent front-view renders of the four ships.
+"""Ship icons for the UI: 32x32 transparent front-view renders of the ships.
 
 Run from client/:  npm run icons
   (= blender -b --factory-startup --python ../art/blender/icons.py)
@@ -17,7 +17,8 @@ sys.path.insert(0, str(HERE))
 
 import common as C  # noqa: E402
 
-SHIPS = [("breaker", "player"), ("interceptor", "interceptor"), ("lancer", "lancer"), ("bastion", "bastion")]
+SHIPS = [("breaker", "player"), ("interceptor", "interceptor"), ("lancer", "lancer"), ("bastion", "bastion"),
+         ("arc", "arc"), ("siege", "siege")]
 SIZE = 32
 ICON_SCALE = 1.25  # pixels per model unit (the tallest ship, 23 units, fills 29 of 32 px)
 OUT_DIR = C.REPO_DIR / "client" / "public" / "ships"

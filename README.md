@@ -13,9 +13,12 @@ Three.js, no backend.
 
 ## How it plays
 
-A run is fifteen waves in three sectors, each ending in a boss: the Brood Mother, the Hive Mind and
-the Hive Heart. Sector 3, the heart of the hive, brings armoured aliens, Warpers that blink away when
-hit, Menders that heal their neighbours, drifting mines and acid rain. Win once and Boss Rush opens:
+A run is nineteen waves in four sectors. The first three each end in a boss: the Brood Mother, the
+Hive Mind and the Hive Heart. Sector 3, the heart of the hive, brings armoured aliens, Warpers that
+blink away when hit, Menders that heal their neighbours, drifting mines and acid rain. Sector 4, the
+Queen's court, brings Eggs that hatch into diving Divers, Stingers that mark a line at your ship and
+then fire a fast bolt down it, resin walls that close in on your row, and a fresh row of reinforcements
+once the formation is down to half. Win once and Boss Rush opens:
 the three bosses back to back against the clock, on its own records table. Clear a wave and you pick one of
 three upgrades, which stack for the rest of the run, and a Special you chose at the start fills up
 as you kill. Milestones unlock more ships, Specials and upgrades. Each hit in a row raises your combo, up to x8; a shot that misses resets it.
@@ -47,8 +50,8 @@ npm run dev
 `npm test` runs the unit tests (simulation, waves, upgrades, scoring, input, rendering maths, sound
 recipes, the music sequencer, and whole runs played by a bot). `npm run build` type-checks and builds to `client/dist`.
 
-`npm run models` rebuilds the ship and alien models from the Blender scripts (needs Blender on your
-PATH). The exported `.glb` files are committed, so you only need Blender to change a model.
+`npm run models` rebuilds the ship and alien models from the Blender scripts (needs Blender 4.5 LTS or
+5.x on your PATH). The exported `.glb` files are committed, so you only need Blender to change a model.
 
 ### In a terminal
 

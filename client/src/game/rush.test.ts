@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUSH_BONUS_PER_SECOND, RUSH_PAR_SECONDS, RUSH_START_PICKS, WAVE_COUNT, WAVE_INTRO_SECONDS, chooseSpecial, createRun, pickUpgrade, rushBossesBeaten, stepRun } from './run';
+import { RUSH_BONUS_PER_SECOND, RUSH_PAR_SECONDS, RUSH_START_PICKS, WAVE_INTRO_SECONDS, chooseSpecial, createRun, pickUpgrade, rushBossesBeaten, stepRun } from './run';
 import { BOSS_POINTS } from './boss';
 import { WAVES } from './waves';
 import { upgradeDef } from './upgrades';
@@ -240,7 +240,7 @@ describe('Boss Rush stages', () => {
     }
     expect(rushBossesBeaten(run)).toBe(3);
     expect(run.rush!.stage).toBe(2);
-    expect(run.wave).toBe(WAVE_COUNT - 1);
+    expect(WAVES[run.wave].boss).toBe('hiveHeart');
   });
 
   it('advances to the next boss when the pick after a boss has nothing to offer', () => {

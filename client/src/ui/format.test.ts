@@ -275,10 +275,11 @@ describe('waveSector', () => {
     expect(waveSector(9)).toBe(2);
   });
 
-  it('puts waves 11-14 in sector 3, and stays in the last sector past the end', () => {
+  it('puts waves 11-15 in sector 3, 16 on in sector 4, and stays in the last sector past the end', () => {
     expect(waveSector(10)).toBe(3);
-    expect(waveSector(13)).toBe(3);
-    expect(waveSector(20)).toBe(3);
+    expect(waveSector(14)).toBe(3);
+    expect(waveSector(15)).toBe(4);
+    expect(waveSector(30)).toBe(4);
     expect(waveSector(-3)).toBe(1);
   });
 });

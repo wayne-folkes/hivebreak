@@ -83,10 +83,12 @@ export interface PlayerStats {
   chargeRate: number;
   /** Last Stand: multiplier on the fire interval while on the last life (1 = off; lower fires faster). */
   lastStand: number;
+  /** The Siege's heavy bolts: the ship's own shots tunnel through bunkers (0 = off). */
+  tunnel: number;
 }
 
 /** The ships. A new player has the Breaker; milestones unlock the rest. */
-export type ShipId = 'breaker' | 'interceptor' | 'lancer' | 'bastion';
+export type ShipId = 'breaker' | 'interceptor' | 'lancer' | 'bastion' | 'arc' | 'siege';
 
 /** A ship's starting point: what the ship card shows and what a run begins with. */
 export interface ShipDef {
@@ -202,6 +204,10 @@ export interface Shot {
   bounces?: number;
   /** Run time of this shot's last `bunkerHit` event, so a piercing shot tunnelling a bunker reports it only now and then. */
   bunkerHitAt?: number;
+  /** A Siege's heavy bolt: it tunnels through bunkers like a lance (absent = no). */
+  tunnel?: boolean;
+  /** A Stinger's bolt (sector 4): fast, along the line it marked; drawn as a sting (absent = no). */
+  sting?: boolean;
   /**
    * The volley this shot was fired in (shots fired together share it). A volley is a miss, and
    * breaks the combo, only when every shot in it has left the field with 0 hits.
@@ -223,9 +229,10 @@ export interface Beam {
 /**
  * 'splitter' breaks into two 'mini' drones when killed (sector 2); minis fly free. Sector 3:
  * 'warper' blinks to an empty slot the first time a hit doesn't kill it; 'mender' heals its
- * damaged neighbours every few seconds.
+ * damaged neighbours every few seconds. Sector 4: 'egg' hatches into a Diver that dives at once;
+ * 'stinger' marks a line at the ship, then fires a fast bolt along it.
  */
-export type AlienKind = 'drone' | 'warden' | 'diver' | 'carrier' | 'splitter' | 'mini' | 'warper' | 'mender';
+export type AlienKind = 'drone' | 'warden' | 'diver' | 'carrier' | 'splitter' | 'mini' | 'warper' | 'mender' | 'egg' | 'stinger';
 
 /**
  * Where an alien is: in its formation slot, swooping at the player, flying back to its slot, or
@@ -265,6 +272,12 @@ export interface Alien {
   warp?: number;
   /** Mender: seconds until its next healing pulse. */
   mendTimer?: number;
+  /** Egg: seconds until it hatches (enemy time, counted only in formation). */
+  hatch?: number;
+  /** Stinger: seconds until it next takes aim (enemy time, counted only in formation, and not while aiming). */
+  stingTimer?: number;
+  /** Stinger: the line it is aiming along (radians, from straight right; −π/2 is straight down) and seconds until it fires. */
+  aim?: { angle: number; timeLeft: number };
 }
 
 export interface FormationState {
@@ -292,6 +305,8 @@ export interface FormationState {
    * dives. Absent or 0 once docked.
    */
   entry?: number;
+  /** Set once a wave with `reinforce` has had its reinforcement row (sector 4). */
+  reinforced?: boolean;
 }
 
 export interface WeaveState {
@@ -319,7 +334,7 @@ export interface SplitState {
 export type FormationBehaviour = 'split' | 'pairedDives' | 'weave' | 'pincer';
 
 /** Which sector a wave belongs to; the renderer and UI give each its own look and banner. */
-export type Sector = 1 | 2 | 3;
+export type Sector = 1 | 2 | 3 | 4;
 
 /**
  * A destructible bunker above the ship's row. Its shape is a pixel mask that both sides' shots
@@ -417,7 +432,8 @@ export interface BossState {
 
 /**
  * One wave, as data. Each string in `rows` is one row of the formation, top row first, one
- * character per column: 'w' warden, 'd' drone, 'v' diver, 'c' carrier, 's' splitter, '.' empty slot. A boss
+ * character per column: 'w' warden, 'd' drone, 'v' diver, 'c' carrier, 's' splitter, 't' warper, 'm' mender,
+ * 'e' egg, 'g' stinger, '.' empty slot. A boss
  * wave sets `boss` and usually has no rows.
  */
 export interface WaveDef {
@@ -437,6 +453,28 @@ export interface WaveDef {
   mineRate?: number;
   /** Acid rain columns started per second (sector 3; absent = none). */
   acidRate?: number;
+  /**
+   * Sector 4: a row of aliens (same letters as `rows`) that flies in from the top and docks just
+   * above the formation once it is down to half its aliens. At most as long as the widest row.
+   */
+  reinforce?: string;
+  /** Resin walls started per second (sector 4; absent = none). */
+  wallRate?: number;
+}
+
+/**
+ * A resin wall (sector 4): marked at one side of the ship's row while 'warn', then it grows in
+ * from that wall, holds and shrinks back. While it has any width it pushes ships out of it.
+ */
+export interface ResinWall {
+  id: number;
+  /** Which wall it grows from: -1 left, 1 right. */
+  side: -1 | 1;
+  state: 'warn' | 'grow' | 'hold' | 'shrink';
+  /** Seconds left in the current state. */
+  timeLeft: number;
+  /** How far it reaches in from its wall right now, art pixels (0 while 'warn'). */
+  width: number;
 }
 
 /** A mine drifting down the field (sector 3). A player's shot bursts it; see hazards.ts. */
@@ -596,6 +634,9 @@ export interface RunState {
   /** Seconds until the next mine and the next acid column (counted on enemy time). */
   mineTimer: number;
   acidTimer: number;
+  /** Sector 4's resin walls, and seconds until the next one (enemy time). Cleared at every wave start. */
+  walls: ResinWall[];
+  wallTimer: number;
   mode: RunMode;
   /** Boss Rush's progress, or null in a normal run. */
   rush: RushState | null;
@@ -653,6 +694,12 @@ export type RunEvent =
   | { type: 'acidColumn'; columnId: number; state: 'warn' | 'rain' | 'end'; x: number; halfWidth: number }
   // The Hive Heart beats: a ring of shots goes out (`gapAngle` is where the ring's gap is, radians).
   | { type: 'heartBeat'; x: number; y: number; phase: number; gapAngle: number }
+  // Sector 4.
+  | { type: 'eggHatched'; alienId: number; x: number; y: number }
+  | { type: 'stingerAim'; alienId: number; x: number; y: number; angle: number }
+  | { type: 'stingerFired'; alienId: number; x: number; y: number; angle: number }
+  | { type: 'resinWall'; wallId: number; side: -1 | 1; state: 'warn' | 'grow' | 'shrink' | 'end' }
+  | { type: 'reinforcements'; count: number }
   // Boss Rush: a boss beaten under par scores a time bonus.
   | { type: 'rushBonus'; stage: number; seconds: number; points: number }
   | { type: 'won' }

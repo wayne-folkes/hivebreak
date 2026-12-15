@@ -40,7 +40,9 @@ export type MilestoneId =
   | 'fleet'
   | 'exterminator'
   | 'veteran'
-  | 'overdrive';
+  | 'overdrive'
+  | 'demolisher'
+  | 'heartbreaker';
 
 /** What one run did, collected from its events and its end state. */
 export interface RunSummary {
@@ -217,6 +219,21 @@ export const MILESTONES: readonly MilestoneDef[] = [
     reward: { kind: 'upgrade', id: 'lastStand' },
     check: (_run, totals) => totals.runs >= 10,
     progress: (totals) => ({ value: totals.runs, target: 10 }),
+  },
+  {
+    id: 'demolisher',
+    name: 'Demolisher',
+    description: 'Destroy 1,000 aliens in total',
+    reward: { kind: 'ship', id: 'siege' },
+    check: (_run, totals) => totals.kills >= 1000,
+    progress: (totals) => ({ value: totals.kills, target: 1000 }),
+  },
+  {
+    id: 'heartbreaker',
+    name: 'Heartbreaker',
+    description: 'Defeat the Hive Heart',
+    reward: { kind: 'ship', id: 'arc' },
+    check: (run) => run.bossesKilled.includes('hiveHeart'),
   },
   {
     id: 'victor',

@@ -817,28 +817,28 @@ describe('inside a run', () => {
     return { ...NO_INPUT, move: Math.max(-1, Math.min(1, (target - ship.x) / 6)), fire: true };
   }
 
-  it('is the last wave, a Hive Heart', () => {
-    const run = createRun(1, 1, WAVE_COUNT - 1);
-    expect(run.wave).toBe(14);
+  it('is wave 15, the last boss of sector 3', () => {
+    const run = createRun(1, 1, 14);
+    expect(WAVE_COUNT).toBeGreaterThan(15);
     chooseSpecial(run, 'pulseBomb');
     expect(run.boss?.kind).toBe('hiveHeart');
   });
 
-  it('can be shot down in a run: veins, heart, bossKilled, waveClear and a win', () => {
+  it('can be shot down in a run: veins, heart, bossKilled, waveClear, and on to sector 4', () => {
     const run = createRun(3, 1, 14);
     chooseSpecial(run, 'pulseBomb');
     run.players[0].lives = 99;
     // Short work of it: the structure of the fight, not its length, is under test.
     for (const p of run.boss!.parts) p.hp = p.maxHp = p.kind === 'vein' ? 3 : 12;
     const events: RunEvent[] = [];
-    for (let n = 0; run.phase !== 'won' && run.phase !== 'lost' && n < 120 * 120; n++) events.push(...stepRun(run, [input(run)], DT));
-    expect(run.phase).toBe('won');
+    for (let n = 0; run.phase !== 'upgradePick' && run.phase !== 'lost' && n < 120 * 120; n++) events.push(...stepRun(run, [input(run)], DT));
+    expect(run.phase).toBe('upgradePick');
     expect(events.filter((e) => e.type === 'bossPhase')).toEqual([2, 3].map((phase) => ({ type: 'bossPhase', phase })));
     expect(events.filter((e) => e.type === 'bossPartDestroyed' && e.part === 'vein')).toHaveLength(4);
     expect(events.filter((e) => e.type === 'heartBeat').length).toBeGreaterThan(2);
     expect(events.filter((e) => e.type === 'bossKilled')).toEqual([expect.objectContaining({ kind: 'hiveHeart', points: BOSS_POINTS.core })]);
     expect(events.filter((e) => e.type === 'waveClear')).toEqual([{ type: 'waveClear', wave: 14 }]);
-    expect(events.at(-1)).toEqual({ type: 'won' });
+    expect(events.filter((e) => e.type === 'won')).toEqual([]);
     expect(run.aliens.filter((a) => a.mode === 'free')).toEqual([]);
     expect(run.shots).toEqual([]);
   });

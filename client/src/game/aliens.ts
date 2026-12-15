@@ -31,6 +31,10 @@ export const ALIEN_SPECS: Record<AlienKind, AlienSpec> = {
   warper: { hp: 2, points: 60, halfWidth: 7, halfHeight: 6 },
   // Sector 3. Heals its damaged neighbours every few seconds (see sector3.ts): kill it first.
   mender: { hp: 3, points: 80, halfWidth: 8, halfHeight: 6 },
+  // Sector 4. Hatches into a Diver that dives at once, unless shot first (see sector4.ts).
+  egg: { hp: 2, points: 30, halfWidth: 6, halfHeight: 7 },
+  // Sector 4. Marks a line at the ship, then fires a fast bolt along it (see sector4.ts).
+  stinger: { hp: 2, points: 70, halfWidth: 7, halfHeight: 6 },
 };
 
 /** Sideways speed the two minis of a split Splitter fly apart at, art pixels per second. */
@@ -48,6 +52,20 @@ export const PAIR_DIVE_SPREAD = 8;
 
 /** Seconds between a Mender's healing pulses (enemy time); sector3.ts re-exports it. */
 export const MEND_INTERVAL = 4;
+/**
+ * Sector 4: an Egg hatches after EGG_HATCH_SECONDS plus a stagger of 0 to 4 EGG_HATCH_STAGGER steps
+ * picked by its slot (so a formation's eggs don't all hatch together, without drawing on the rng);
+ * a Stinger takes its first aim after STING_FIRST_SECONDS plus the same kind of stagger.
+ */
+export const EGG_HATCH_SECONDS = 7;
+export const EGG_HATCH_STAGGER = 0.75;
+export const STING_FIRST_SECONDS = 2.5;
+export const STING_STAGGER = 0.6;
+
+/** A slot's stagger step, 0 to 4, so neighbours differ. */
+export function slotStagger(col: number, row: number): number {
+  return (((col * 3 + row * 2) % 5) + 5) % 5;
+}
 
 /** Seconds of white flash after a hit. */
 export const HIT_FLASH_SECONDS = 0.08;
@@ -66,6 +84,8 @@ export function createAlien(kind: AlienKind, id: number, col: number, row: numbe
   const alien: Alien = { id, kind, hp: ALIEN_SPECS[kind].hp, col, row, x, y, mode: 'formation', modeTime: 0, flash: 0 };
   // A Mender's first pulse is a full interval after the wave starts.
   if (kind === 'mender') alien.mendTimer = MEND_INTERVAL;
+  if (kind === 'egg') alien.hatch = EGG_HATCH_SECONDS + slotStagger(col, row) * EGG_HATCH_STAGGER;
+  if (kind === 'stinger') alien.stingTimer = STING_FIRST_SECONDS + slotStagger(col, row) * STING_STAGGER;
   return alien;
 }
 

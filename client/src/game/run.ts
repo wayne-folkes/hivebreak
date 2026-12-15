@@ -51,6 +51,8 @@ import { CHAIN_DAMAGE, CHAIN_RANGE, UPGRADES, applyUpgrade, offerUpgrades } from
 import { WAVE_COUNT, WAVES, waveColumns } from './waves';
 import { alienHitSurvived, canBeHit, stepSector3Aliens, stepWarps } from './sector3';
 import { stepWell } from './well';
+import { stepSector4Aliens } from './sector4';
+import { pushShips, resetWalls, stepWalls } from './walls';
 
 // A whole run: the phases from the Special choice to a win or loss, and the fixed simulation step
 // that ties the ships, power-ups, Special, formation, boss, shots, collisions and scoring
@@ -70,6 +72,10 @@ import { stepWell } from './well';
 //   8. player shots meet the bunkers, then hit aliens, then the boss
 //   9. pickups fall and are caught
 //  10. the wave ends (cleared, boss defeated) or the run is lost
+//
+// Sector 4 (sector4.ts, walls.ts): Eggs, Stingers and the reinforcements tick with the formation in
+// step 5 (a Stinger's bolt joins the enemy shots), and in step 7 the resin walls grow and push the
+// ships out of them. A Siege's bolts tunnel through bunkers in step 8.
 //
 // Sector 3 adds its hazards (hazards.ts) in step 7, after the enemy shots: mines and acid rain move
 // on enemy time and hurt the ships they touch; in step 8 a player's shot can burst a mine first.
@@ -142,6 +148,8 @@ export function createRun(seed: number, playerCount = 1, firstWave = 0, options:
     acid: [],
     mineTimer: 0,
     acidTimer: 0,
+    walls: [],
+    wallTimer: 0,
     mode: options.mode ?? 'normal',
     rush: null,
     rng: createRng(seed),
@@ -239,6 +247,7 @@ function startWave(run: RunState): void {
   run.well = null;
   if (run.rush) run.rush.stageTime = 0;
   resetHazards(run);
+  resetWalls(run);
   for (const p of run.players) {
     refillWaveGuards(p);
     p.pendingDrag = 0;
@@ -370,6 +379,9 @@ function stepPlaying(run: RunState, inputs: readonly ShipInput[], dt: number, ev
   events.push(...reflectShots(run));
   resolveHitsOnPlayers(run, events);
   stepBossBeams(run, dt, events);
+  // Resin walls push the ships out of them (sector 4).
+  stepWalls(run, edt, events);
+  pushShips(run);
   // A mine's blast or a raining column hurts every ship under it, not just the first.
   for (const box of stepHazards(run, edt, events)) {
     for (const p of run.players) {
@@ -641,6 +653,10 @@ function stepAliens(run: RunState, formationWave: boolean, dt: number, realDt: n
     cols = waveColumns(def);
   }
   stepSector3Aliens(run, dt, events);
+  for (const shot of stepSector4Aliens(run, dt, events).shots) {
+    scaleEnemyShot(run, shot);
+    run.shots.push(shot);
+  }
   const aliens = run.aliens;
   let kept = 0;
   for (const a of aliens) {
@@ -718,7 +734,8 @@ function scaleEnemyShot(run: RunState, shot: Shot): void {
 function alienFire(run: RunState, rate: number, dt: number, events: RunEvent[]): void {
   if (!rollEvent(rate, dt, run.rng)) return;
   const shooter = pickShooter(run.aliens, run.rng);
-  if (!shooter) return;
+  // An Egg doesn't shoot: its column holds fire this time.
+  if (!shooter || shooter.kind === 'egg') return;
   const y = shooter.y - ALIEN_SPECS[shooter.kind].halfHeight;
   let vx = 0;
   if (shooter.kind === 'warden') {
@@ -941,7 +958,7 @@ function resolvePlayerShots(run: RunState, events: RunEvent[]): void {
     // Missiles fly over the bunkers. Lance and overcharge shots tunnel through and fly on; any
     // other shot is spent on the bunker, which is neither a hit nor a miss for the combo.
     if (run.bunkers.length > 0 && shot.kind !== 'missile') {
-      const pierce = shot.kind === 'lance' || shot.kind === 'overcharge';
+      const pierce = shot.kind === 'lance' || shot.kind === 'overcharge' || shot.tunnel === true;
       const bite = hitBunker(run.bunkers, shotBox(shot), 'below', pierce);
       if (bite) {
         if (!pierce || shot.bunkerHitAt === undefined || run.time - shot.bunkerHitAt >= BUNKER_HIT_EVENT_SECONDS) {
@@ -1076,6 +1093,7 @@ function clearWave(run: RunState, events: RunEvent[]): void {
   run.well = null;
   run.mines = [];
   run.acid = [];
+  run.walls = [];
   events.push({ type: 'waveClear', wave: run.wave });
   const rush = run.rush;
   let lastWave = run.wave >= WAVE_COUNT - 1;

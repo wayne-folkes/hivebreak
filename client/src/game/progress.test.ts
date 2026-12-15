@@ -250,6 +250,8 @@ const SCENARIOS: Record<MilestoneId, { run?: Partial<RunSummary>; before?: Parti
   exterminator: { run: { kills: 50 }, before: { kills: 250 } },
   hiveReached: { run: { reachedWave: HIVE_MIND_WAVE } },
   veteran: { run: { finished: true }, before: { runs: 9 } },
+  demolisher: { run: { kills: 40 }, before: { kills: 960 } },
+  heartbreaker: { run: { bossesKilled: ['broodMother', 'hiveMind', 'hiveHeart'] } },
   victor: { run: { finished: true, won: true } },
   frozenVictory: { run: { finished: true, won: true, special: 'timeStop' } },
   fleet: { run: { finished: true, won: true, ship: 'interceptor' }, before: { winningShips: ['breaker'] } },
@@ -326,7 +328,7 @@ describe('unlock queries', () => {
   });
 
   it('adds the rewards of met milestones, in catalogue order', () => {
-    const p = progressWith({ milestones: ['broodSlayer', 'deepSpace', 'exterminator', 'hiveReached', 'specialist', 'victor'] });
+    const p = progressWith({ milestones: ['broodSlayer', 'deepSpace', 'exterminator', 'hiveReached', 'specialist', 'victor', 'demolisher', 'heartbreaker'] });
     expect(unlockedShips(p)).toEqual([...SHIP_IDS]);
     expect(unlockedSpecials(p)).toEqual([...SPECIAL_IDS]);
     expect(isUnlocked(p, { kind: 'ship', id: 'bastion' })).toBe(true);

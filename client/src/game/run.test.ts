@@ -354,6 +354,7 @@ describe('a whole run', () => {
       { type: 'sectorStart', sector: 1 },
       { type: 'sectorStart', sector: 2 },
       { type: 'sectorStart', sector: 3 },
+      { type: 'sectorStart', sector: 4 },
     ]);
     expect(events.filter((e) => e.type === 'bossPhase')).toEqual([2, 2, 3, 2, 3].map((phase) => ({ type: 'bossPhase', phase })));
     expect(events.filter((e) => e.type === 'bossPartDestroyed' && e.part === 'vein')).toHaveLength(4);
@@ -1027,7 +1028,7 @@ const solid = (run: RunState) => run.bunkers.map(bunkerSolidCount);
 const BUNKER_3_X = 15;
 
 describe('sectors and bunkers', () => {
-  it('announces the sector and builds bunkers at waves 1, 6 and 11 only, and keeps them between', () => {
+  it('announces the sector and builds bunkers at waves 1, 6, 11 and 16 only, and keeps them between', () => {
     const run = createRun(1);
     expect(run.bunkers).toHaveLength(4);
     chooseSpecial(run, 'pulseBomb');
@@ -1049,8 +1050,8 @@ describe('sectors and bunkers', () => {
       for (const e of steps(run, 2)) if (e.type === 'sectorStart') announced.push([wave, e.sector]);
       expect(run.phase).toBe('waveIntro');
     }
-    expect(announced).toEqual([[0, 1], [5, 2], [10, 3]]);
-    expect(rebuilt).toEqual([5, 10]);
+    expect(announced).toEqual([[0, 1], [5, 2], [10, 3], [15, 4]]);
+    expect(rebuilt).toEqual([5, 10, 15]);
     expect(run.bunkers.every((b) => b.version === 0)).toBe(true);
     // Persistence in sector 1: the chewed bunker stays chewed through waves 3, 4 and the boss wave.
     const again = createRun(2);

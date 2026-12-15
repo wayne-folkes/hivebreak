@@ -30,7 +30,7 @@ import { BossBeamView, rayToFieldEdge } from './bossbeams';
 import { VEIN_STUMP_SCALE, bayGlowName, bossPartNames, corePulse, HEART_PULSE_SECONDS, heartBeatSwell, heartIdle, heartPulse, hiveCorePulse, hiveGlowScale, launchWarning, veinsStanding } from './bossparts';
 import { BunkerView } from './bunkerview';
 import { ACID_HALF_WIDTH } from '../game/hazards';
-import { ARC_SPARK, BOSS_DEATH_SECONDS, Effects, PINCER_TRAIL, POWER_UP_COLOR, SEGMENT_SHARDS, SHIELD_SPARK, VEIN_SHARDS, WELL_SPARK } from './effects';
+import { ARC_SPARK, BOSS_DEATH_SECONDS, Effects, PINCER_TRAIL, POWER_UP_COLOR, REINFORCE_SPARK, SEGMENT_SHARDS, SHIELD_SPARK, VEIN_SHARDS, WELL_SPARK } from './effects';
 import { approachAngle, Tracker } from './interp';
 import { MendLinks } from './mendlinks';
 import type { Sample } from './interp';
@@ -43,6 +43,8 @@ import { Starfield, sectorWeights } from './stars';
 import { StunMarkers } from './stun';
 import { TILT_DEG, createTiltCamera, placeTiltCamera } from './tilt';
 import { WellView } from './wellview';
+import { StingLines } from './stinglines';
+import { WallView } from './wallview';
 import { WARP_GHOST_SECONDS, ghostScale, warpProgress, warpScale, warpTint } from './warp';
 
 // Draws a run. The sim steps at a fixed rate and the screen redraws at its own, so entities are
@@ -62,7 +64,7 @@ const MAX_BANK = 0.65;
 const FACING_RATE = 10;
 
 const LEG_NAMES = ['leg_0', 'leg_1', 'leg_2'] as const;
-const ALIEN_KINDS = ['drone', 'warden', 'diver', 'carrier', 'splitter', 'mini', 'warper', 'mender'] as const;
+const ALIEN_KINDS = ['drone', 'warden', 'diver', 'carrier', 'splitter', 'mini', 'warper', 'mender', 'egg', 'stinger'] as const;
 
 /**
  * Pickups: how far they bob (art pixels), and how far and fast they swing about their vertical
@@ -88,10 +90,12 @@ const SLOW_STARS = 0x52ddeb;
 const FREEZE_STARS = 0xd3f1ff;
 /** Seconds a sector change takes to fade the sky, nebula and light from one sector's look to the other's. */
 const SECTOR_FADE_SECONDS = 1.6;
-/** Lights: sector 1's cool blue and violet, sector 2's warm rose and brown, and sector 3's lime and gold. */
-const HEMI_SKY = [0x9ab8ff, 0xffb8a0, 0xd4f08c] as const;
-const HEMI_GROUND = [0x2a1a48, 0x2e0f14, 0x1c2a0c] as const;
-const SUN = [0xffffff, 0xffe2d2, 0xfff0b8] as const;
+/** Lights: sector 1's cool blue and violet, sector 2's warm rose and brown, sector 3's lime and gold, and sector 4's lilac and pearl. */
+const HEMI_SKY = [0x9ab8ff, 0xffb8a0, 0xd4f08c, 0xd8b8ff] as const;
+const HEMI_GROUND = [0x2a1a48, 0x2e0f14, 0x1c2a0c, 0x1e1238] as const;
+const SUN = [0xffffff, 0xffe2d2, 0xfff0b8, 0xffeaf6] as const;
+/** An Egg shakes and its crack glows for this long before it hatches. */
+const EGG_CRACK_SECONDS = 2;
 /** The Splitter's halves, once it breaks: seconds they fly apart for, how far per second, and how many can fly at once. */
 const SPLIT_SECONDS = 0.35;
 const SPLIT_SPEED = 80;
@@ -260,11 +264,14 @@ export class GameView {
   private readonly mendGlow = new Map<number, number>();
   private readonly bunkers: BunkerView;
   private readonly bossBeams: BossBeamView;
+  private readonly stingLines: StingLines;
+  private readonly walls: WallView;
+  private stingShots!: ViewPool;
   private readonly contacts: BeamContact[] = [];
   private readonly hemi = new HemisphereLight(HEMI_SKY[0], HEMI_GROUND[0], 0.9);
   private readonly sun = new DirectionalLight(SUN[0], 2.6);
   private readonly lightColor = new Color();
-  private readonly lightWeights = [1, 0, 0];
+  private readonly lightWeights = [1, 0, 0, 0];
   private sectorBlend = 0;
   /** The pincer is flying in this frame (set by drawAliens). */
   private flyingIn = false;
@@ -322,6 +329,8 @@ export class GameView {
     this.stun = new StunMarkers(this.scene);
     this.arcs = new ArcView(this.scene);
     this.links = new MendLinks(this.scene);
+    this.stingLines = new StingLines(this.scene);
+    this.walls = new WallView(this.scene);
     this.fitNow = this.layout();
   }
 
@@ -342,6 +351,8 @@ export class GameView {
       mini: new ViewPool(this.scene, make('mini')),
       warper: new ViewPool(this.scene, make('warper')),
       mender: new ViewPool(this.scene, make('mender')),
+      egg: new ViewPool(this.scene, make('egg')),
+      stinger: new ViewPool(this.scene, make('stinger')),
     };
     this.mineViews = new ViewPool(this.scene, () => this.makeMine());
     this.acid = new AcidView(this.scene, this.effects, make('acid_drop'), ACID_HALF_WIDTH);
@@ -352,7 +363,8 @@ export class GameView {
     this.lanceShots = new ViewPool(this.scene, () => this.makeBigShot('lance'));
     this.reflectedShots = new ViewPool(this.scene, () => this.makeBigShot('reflected'));
     this.missileShots = new ViewPool(this.scene, make('missile'));
-    this.shotPools = [this.playerShots, this.alienShots, this.overchargeShots, this.lanceShots, this.reflectedShots, this.missileShots];
+    this.stingShots = new ViewPool(this.scene, () => this.makeStingShot());
+    this.shotPools = [this.playerShots, this.alienShots, this.overchargeShots, this.lanceShots, this.reflectedShots, this.missileShots, this.stingShots];
     this.wellView = new WellView(this.scene, this.kit.create('well'), this.effects);
     this.pickupViews = {
       spread: new ViewPool(this.scene, () => this.makePickup('spread')),
@@ -446,6 +458,18 @@ export class GameView {
     return model;
   }
 
+  /** A Stinger's bolt: the player's bolt shape, long and thin, hot white in a rose halo. */
+  private makeStingShot(): Model {
+    const model = this.kit.create('shot_player');
+    model.setFlash(true);
+    model.holder.scale.set(0.7, 2.2, 0.7);
+    const halo = new Mesh(new BoxGeometry(3, 1.12, 0.6), new MeshBasicMaterial({ color: 0xff7ab8 }));
+    halo.name = 'halo';
+    halo.position.z = -0.9;
+    model.body.add(halo);
+    return model;
+  }
+
   /** Sizes the canvas to the window. Call on resize. */
   layout(): Fit {
     const fit = fitPlayfield(window.innerWidth, window.innerHeight, window.devicePixelRatio);
@@ -484,6 +508,8 @@ export class GameView {
     this.hideBoss();
     this.bossDying = -1;
     this.bossBeams.clear();
+    this.stingLines.clear();
+    this.walls.clear();
     this.bunkers.clear();
     for (const g of this.ghosts) {
       g.age = SPLIT_SECONDS;
@@ -549,6 +575,7 @@ export class GameView {
     this.drawMines(run, alpha);
     // On enemy time, so Time Stop freezes the rain and the warning flicker along with the sim's clocks.
     this.acid.update(run.acid, run.bunkers, this.enemyTime, dt * enemyScale);
+    this.walls.update(run.walls, this.enemyTime);
     this.bunkers.update(run.bunkers);
     this.drawPickups(run, alpha);
     this.drawShots(run, alpha);
@@ -750,6 +777,20 @@ export class GameView {
       case 'sectorStart':
         if (e.sector === 2) this.effects.waveFlash(0xff5a3c, 0.16, 0.7);
         else if (e.sector === 3) this.effects.waveFlash(0xc6f23c, 0.14, 0.7);
+        else if (e.sector === 4) this.effects.waveFlash(0xd98aae, 0.14, 0.7);
+        break;
+      case 'eggHatched':
+        this.effects.eggHatch(e.x, e.y);
+        break;
+      case 'stingerFired':
+        this.effects.stingFlash(e.x, e.y);
+        break;
+      case 'resinWall':
+        if (e.state === 'grow') this.effects.resinThud();
+        break;
+      case 'reinforcements':
+        // The new row streams in from the top: motes falling across the top of the field.
+        for (let i = 0; i < 6; i++) this.effects.sparksIn(-60 + i * 24, FIELD_HEIGHT / 2 - 4, REINFORCE_SPARK, 2, 30);
         break;
       case 'alienWarped':
         // The Warper vanishes from where it was (an afterimage and a trail of teal pixels) and lands at its new slot.
@@ -871,7 +912,8 @@ export class GameView {
 
   /**
    * The parts only some ships have: the Bastion's emitters glow and pulse while it has shield
-   * hits left and go dark when they are spent, and the Lancer's muzzles flash white as it fires.
+   * hits left and go dark when they are spent, the Lancer's muzzles flash white as it fires, and
+   * so do the Arc's coils and the Siege's cannon.
    */
   private drawShipDetails(p: PlayerState, ship: ShipView, dt: number): void {
     const { parts } = ship.model;
@@ -885,6 +927,20 @@ export class GameView {
       }
     }
     ship.muzzle = Math.max(0, ship.muzzle - dt);
+    // The Arc's coils hum, and flare white as it fires; the Siege's cannon bore flashes.
+    if (parts.coil_L || parts.coil_R) {
+      const lit = ship.muzzle > 0 && ship.flash <= 0;
+      for (const name of COILS) {
+        ship.model.setPartFlash(name, lit);
+        const node = parts[name];
+        if (node) node.scale.setScalar(lit ? 1.4 : 1 + 0.12 * Math.sin(this.time * 17 + (name === 'coil_L' ? 0 : 1.7)));
+      }
+    }
+    if (parts.muzzle) {
+      const lit = ship.muzzle > 0 && ship.flash <= 0;
+      ship.model.setPartFlash('muzzle', lit);
+      parts.muzzle.scale.setScalar(lit ? 1.8 : 1);
+    }
     if (parts.muzzle_L || parts.muzzle_R) {
       const lit = ship.muzzle > 0 && ship.flash <= 0;
       for (const name of MUZZLES) {
@@ -933,11 +989,13 @@ export class GameView {
 
   private drawAliens(run: RunState, alpha: number, dt: number, enemyScale: number): void {
     for (const kind of ALIEN_KINDS) this.alienViews[kind].begin();
+    this.stingLines.begin();
     const stunned = run.stun > 0;
     // Only the pincer's fly-in leaves trails (a fast march late in a wave mustn't).
     this.flyingIn = (run.formation.entry ?? 0) > 0;
     for (const a of run.aliens) this.drawAlien(a, alpha, dt, enemyScale, stunned);
     for (const kind of ALIEN_KINDS) this.alienViews[kind].end();
+    this.stingLines.end();
   }
 
   private drawAlien(a: Alien, alpha: number, dt: number, enemyScale: number, stunned: boolean): void {
@@ -1016,6 +1074,10 @@ export class GameView {
       model.holder.rotation.z = -(a.vx ?? 0) * 0.014;
       if (parts.leg_0) parts.leg_0.rotation.z = Math.sin(t * 16 + phase) * 0.5;
       if (parts.leg_1) parts.leg_1.rotation.z = -Math.sin(t * 16 + phase + 1.5) * 0.5;
+    } else if (a.kind === 'egg') {
+      this.drawEgg(a, model, t, phase);
+    } else if (a.kind === 'stinger') {
+      this.drawStinger(a, model, x, y, t, phase, dt);
     } else if (a.kind === 'carrier') {
       model.body.rotation.y = Math.sin(t * 1.1 + phase) * 0.15;
       // The pod spins about its own vertical axis.
@@ -1034,6 +1096,48 @@ export class GameView {
       const next = enemyScale > 0 ? approachAngle(now, want, FACING_RATE, dt * enemyScale) : now;
       this.facing.set(a.id, next);
       model.holder.rotation.z = next;
+    }
+  }
+
+  /**
+   * An Egg sways gently in its cup. In its last EGG_CRACK_SECONDS its crack shows, glowing and
+   * blinking faster, and it shakes harder and harder, so the next to hatch stands out.
+   */
+  private drawEgg(a: Alien, model: Model, t: number, phase: number): void {
+    const left = a.hatch ?? EGG_CRACK_SECONDS + 1;
+    const cracking = left < EGG_CRACK_SECONDS && a.mode === 'formation';
+    const u = cracking ? 1 - left / EGG_CRACK_SECONDS : 0;
+    model.body.rotation.y = Math.sin(t * 1.2 + phase) * 0.2;
+    model.body.rotation.z = cracking ? Math.sin(t * (18 + 30 * u) + phase) * (0.05 + 0.18 * u) : Math.sin(t * 1.6 + phase) * 0.04;
+    const crack = model.parts.crack;
+    if (crack) {
+      crack.visible = cracking;
+      crack.scale.setScalar(0.7 + 0.5 * u);
+    }
+    if (cracking) model.setPartFlash('crack', Math.floor(this.time * (4 + 14 * u)) % 2 === 0);
+  }
+
+  /**
+   * A Stinger buzzes its wings and sways its tail. Taking aim, it leans along its line, its sting
+   * glows white, and the aim line is drawn from the sting.
+   */
+  private drawStinger(a: Alien, model: Model, x: number, y: number, t: number, phase: number, dt: number): void {
+    const parts = model.parts;
+    const buzz = Math.sin(t * 40 + phase) * 0.35;
+    if (parts.wing_L) parts.wing_L.rotation.z = buzz;
+    if (parts.wing_R) parts.wing_R.rotation.z = -buzz;
+    const aim = a.aim;
+    const lean = aim ? (aim.angle + Math.PI / 2) * 0.6 : 0;
+    model.body.rotation.z = lean;
+    model.body.rotation.y = aim ? 0 : Math.sin(t * 1.5 + phase) * 0.22;
+    if (parts.tail) parts.tail.rotation.z = aim ? 0 : Math.sin(t * 2.2 + phase) * 0.15;
+    model.setPartFlash('tip', aim !== undefined);
+    if (parts.tip) parts.tip.scale.setScalar(aim ? 1.3 : 1);
+    if (aim) {
+      const sting = 8;
+      const sx = x + Math.sin(lean) * sting;
+      const sy = y - Math.cos(lean) * sting;
+      this.stingLines.draw(sx, sy, aim.angle, aim.timeLeft, this.time, dt * this.enemyScale);
     }
   }
 
@@ -1447,6 +1551,7 @@ export class GameView {
     if (s.kind === 'lance') return this.lanceShots;
     if (s.kind === 'reflected') return this.reflectedShots;
     if (s.kind === 'missile') return this.missileShots;
+    if (s.sting) return this.stingShots;
     return s.owner === 'player' ? this.playerShots : this.alienShots;
   }
 
@@ -1454,6 +1559,12 @@ export class GameView {
     const model = this.poolFor(s).acquire(s.id);
     const known = this.shotTracks.sample(s.id, alpha, this.sample);
     model.holder.position.set(known ? this.sample.x : s.x, known ? this.sample.y : s.y, 0);
+    if (s.sting) {
+      // A Stinger's bolt points along its line.
+      model.holder.rotation.z = Math.atan2(-s.vx, s.vy);
+      model.setLook(this.look);
+      return;
+    }
     if (s.owner === 'alien') {
       model.body.rotation.y = this.enemyTime * 5 + s.id;
       model.setLook(this.look);
@@ -1484,6 +1595,7 @@ export class GameView {
 
 const EMITTERS = ['emitter_L', 'emitter_R'] as const;
 const MUZZLES = ['muzzle_L', 'muzzle_R'] as const;
+const COILS = ['coil_L', 'coil_R'] as const;
 
 /** Blasts at least this big (the Pulse Bomb's field-wide one) are played by their Special, not as a bomb-on-kill burst. */
 const BIG_BLAST = 100;

@@ -27,6 +27,8 @@ export type ModelName =
   | 'interceptor'
   | 'lancer'
   | 'bastion'
+  | 'arc'
+  | 'siege'
   | 'missile'
   | 'well'
   | 'drone'
@@ -37,6 +39,8 @@ export type ModelName =
   | 'mini'
   | 'warper'
   | 'mender'
+  | 'egg'
+  | 'stinger'
   | 'mine'
   | 'acid_drop'
   | 'brood_mother'
@@ -55,6 +59,8 @@ const FILES: Record<string, readonly ModelName[]> = {
   interceptor: ['interceptor'],
   lancer: ['lancer'],
   bastion: ['bastion'],
+  arc: ['arc'],
+  siege: ['siege'],
   missile: ['missile'],
   well: ['well'],
   drone: ['drone'],
@@ -65,6 +71,8 @@ const FILES: Record<string, readonly ModelName[]> = {
   mini: ['mini'],
   warper: ['warper'],
   mender: ['mender'],
+  egg: ['egg'],
+  stinger: ['stinger'],
   mine: ['mine'],
   acid_drop: ['acid_drop'],
   brood_mother: ['brood_mother'],
@@ -81,7 +89,7 @@ export function shipModelName(ship: ShipId): ModelName {
 }
 
 /** The models that are ships, whose hull centre (flames left out) the kit measures. */
-const SHIP_MODELS: readonly ModelName[] = ['player', 'interceptor', 'lancer', 'bastion'];
+const SHIP_MODELS: readonly ModelName[] = ['player', 'interceptor', 'lancer', 'bastion', 'arc', 'siege'];
 
 /** How a model is coloured: its own colours, a cool blue-shift (the slow field), or washed out and icy (Time Stop). */
 export const LOOK_NORMAL = 0;

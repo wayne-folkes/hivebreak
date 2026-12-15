@@ -1,6 +1,6 @@
 import { FIELD_HEIGHT, FIELD_WIDTH } from '../game/playfield';
 
-// The sector nebulae (sector 2's red, sector 3's acid green): a few soft blobs of colour behind the stars, quantised to chunky
+// The sector nebulae (sector 2's red, sector 3's acid green, sector 4's royal violet): a few soft blobs of colour behind the stars, quantised to chunky
 // blocks and a handful of flat levels so it reads as pixel art (and snaps cleanly to the
 // palette). Built once as RGBA bytes for a texture; nothing here touches WebGL, so it can be
 // tested on its own.
@@ -15,6 +15,8 @@ export const NEBULA_THRESHOLDS: readonly number[] = [0.16, 0.34, 0.55];
 
 /** Sector 3's acid-green levels, dim to bright; palette entries too. */
 export const NEBULA3_LEVELS: readonly number[] = [0x0f1a08, 0x18290c, 0x253f10];
+/** Sector 4's royal-violet levels, dim to bright; palette entries too. */
+export const NEBULA4_LEVELS: readonly number[] = [0x150c2c, 0x221547, 0x30205e];
 
 export interface Blob {
   x: number;
@@ -39,6 +41,16 @@ export const BLOBS3: readonly Blob[] = [
   { x: 150, y: 250, radius: 125, strength: 0.9 },
   { x: 30, y: 60, radius: 90, strength: 0.65 },
   { x: 60, y: 175, radius: 55, strength: 0.4 },
+];
+
+/**
+ * Sector 4's clouds: a broad veil across the middle, like a court's canopy, with two smaller ones
+ * at the top corners, so it reads as neither the red nor the green sky recoloured.
+ */
+export const BLOBS4: readonly Blob[] = [
+  { x: 90, y: 160, radius: 110, strength: 0.75 },
+  { x: 10, y: 20, radius: 70, strength: 0.6 },
+  { x: 175, y: 30, radius: 65, strength: 0.55 },
 ];
 
 /** How dense the nebula is at a point, from 0 up: blobs that fall off smoothly, with a little ripple so they aren't round. */

@@ -119,6 +119,8 @@ export const ALIEN_COLOUR: Record<AlienKind, Rgb> = {
   mini: 0xff7a6a,
   warper: 0xa46bff,
   mender: 0x4fff9b,
+  egg: 0xeae0f5,
+  stinger: 0x9a5ad8,
 };
 
 /** Two animation frames per kind, about the size of the kind's hit box (3 x 4 art pixels per pixel). */
@@ -156,7 +158,20 @@ export const ALIEN_SPRITES: Record<AlienKind, readonly [SpriteRows, SpriteRows]>
     ['dbwbd', 'bwwwb', '.bwb.'],
     ['.bwb.', 'bwwwb', 'dbwbd'],
   ],
+  // Sector 4. The Egg is a pale, speckled oval that does not move (the renderer shakes and cracks
+  // it as it hatches); the Stinger a violet wasp with buzzing wings and a rose tail (r).
+  egg: [
+    ['.hh.', 'bbdb', 'bdbb', '.dd.'],
+    ['.hh.', 'bbdb', 'bdbb', '.dd.'],
+  ],
+  stinger: [
+    ['h...h', 'hbebh', '.bdb.', '..r..'],
+    ['.h.h.', 'hbebh', '.bdb.', '..r..'],
+  ],
 };
+
+/** The Stinger's tail and aim line, and an Egg's crack as it is about to hatch. */
+export const STING_ROSE = 0xff7ab8;
 
 /** The Warper's second hue and the Mender's cross; the white and teal an alien's palette adds for them. */
 export const WARPER_TEAL = 0x3fe8d0;
@@ -176,7 +191,7 @@ const EYE_HURT = 0xff3030;
  * red-eyed look once it has lost hit points.
  */
 export function alienPalette(kind: AlienKind, hp: number, maxHp: number, flash: boolean, tint: (c: Rgb) => Rgb = (c) => c): Record<string, Rgb> {
-  if (flash) return { h: 0xffffff, b: 0xffffff, d: 0xe8e4ff, e: 0xffffff, t: 0xffffff, w: 0xffffff };
+  if (flash) return { h: 0xffffff, b: 0xffffff, d: 0xe8e4ff, e: 0xffffff, t: 0xffffff, w: 0xffffff, r: 0xffffff };
   const base = ALIEN_COLOUR[kind];
   const hurt = maxHp > 1 ? Math.min(1, Math.max(0, 1 - hp / maxHp)) : 0;
   const body = darken(base, hurt * 0.45);
@@ -187,6 +202,7 @@ export function alienPalette(kind: AlienKind, hp: number, maxHp: number, flash: 
     e: tint(hurt > 0 && hp <= 1 ? EYE_HURT : EYE),
     t: tint(WARPER_TEAL),
     w: tint(0xffffff),
+    r: tint(STING_ROSE),
   };
 }
 
@@ -198,6 +214,8 @@ export const SHIP_COLOUR: Record<ShipId, Rgb> = {
   interceptor: 0xffe164,
   lancer: 0xc9a8ff,
   bastion: 0xffa54f,
+  arc: 0x6fb4ff,
+  siege: 0xcd6037,
 };
 
 export const SHIP_SPRITES: Record<ShipId, SpriteRows> = {
@@ -205,6 +223,9 @@ export const SHIP_SPRITES: Record<ShipId, SpriteRows> = {
   interceptor: ['..h..', '..b..', '.bhb.', 'bbebb'],
   lancer: ['h...h', 'hb.bh', '.beb.', '.bdb.'],
   bastion: ['..bhb..', '.bbebb.', 'bbbbbbb', 'd.bdb.d'],
+  // The Arc's two spark coils (e) stand out on its wings; the Siege has one long barrel.
+  arc: ['..h..', 'e.h.e', 'bbebb', 'b.d.b'],
+  siege: ['..h..', '..h..', 'bbebb', 'bdbdb'],
 };
 
 /** Pixels below the hull where the engine flames show: the columns (from the sprite's left) of each flame. */
@@ -213,6 +234,8 @@ export const SHIP_FLAMES: Record<ShipId, readonly number[]> = {
   interceptor: [2],
   lancer: [2],
   bastion: [1, 5],
+  arc: [2],
+  siege: [1, 3],
 };
 
 export function shipPalette(ship: ShipId, tint: (c: Rgb) => Rgb = (c) => c): Record<string, Rgb> {

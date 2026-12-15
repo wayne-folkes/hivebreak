@@ -940,7 +940,7 @@ export function howToMenu(keyMode: KeyMode, back: () => void): Menu {
     lines(width) {
       const lines: StyledLine[] = [
         ...paragraph(
-          'Clear all fifteen waves of the hive, across three sectors; each ends in a boss. After each wave pick one of three upgrades. Every hit in a row raises your combo; a miss resets it, so aim rather than spray. Lose your last life, or let the formation reach your row, and the run is over.',
+          'Clear all nineteen waves of the hive, across four sectors; the first three end in a boss. Sector 4 brings Eggs that hatch into Divers, Stingers that mark a line at you before they fire (step off it), and resin walls that close in on your row. After each wave pick one of three upgrades. Every hit in a row raises your combo; a miss resets it, so aim rather than spray. Lose your last life, or let the formation reach your row, and the run is over.',
           width,
           C.text,
         ),

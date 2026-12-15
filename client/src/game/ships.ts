@@ -28,10 +28,11 @@ export const BASE_STATS: Readonly<PlayerStats> = {
   dropRate: 1,
   chargeRate: 1,
   lastStand: 1,
+  tunnel: 0,
 };
 
 /** Every ship, in the order the ship card lists them. */
-export const SHIP_IDS: readonly ShipId[] = ['breaker', 'interceptor', 'lancer', 'bastion'];
+export const SHIP_IDS: readonly ShipId[] = ['breaker', 'interceptor', 'lancer', 'bastion', 'arc', 'siege'];
 
 /** Interceptor: top speed and fire interval factors, and its lives. */
 export const INTERCEPTOR_SPEED_FACTOR = 1.35;
@@ -44,6 +45,13 @@ export const LANCER_INTERVAL_FACTOR = 1.6;
 /** Bastion: a free shield each wave, and the speed factor (slower). */
 export const BASTION_SHIELD = 1;
 export const BASTION_SPEED_FACTOR = 0.85;
+/** Arc: a built-in Chain Spark (stacks with the upgrade), and the fire interval factor (slower). */
+export const ARC_CHAIN = 1;
+export const ARC_INTERVAL_FACTOR = 1.2;
+/** Siege: heavy bolts (damage, tunnelling through bunkers), the fire interval and shot speed factors. */
+export const SIEGE_DAMAGE = 2;
+export const SIEGE_INTERVAL_FACTOR = 1.75;
+export const SIEGE_SHOT_SPEED_FACTOR = 0.85;
 
 export const SHIPS: Record<ShipId, ShipDef> = {
   breaker: { id: 'breaker', name: 'Breaker', description: 'Balanced. Three lives.', lives: START_LIVES, stats: BASE_STATS },
@@ -77,6 +85,26 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     description: 'A free shield every wave, but slower to move.',
     lives: START_LIVES,
     stats: { ...BASE_STATS, shieldPerWave: BASTION_SHIELD, speed: BASE_STATS.speed * BASTION_SPEED_FACTOR },
+  },
+  arc: {
+    id: 'arc',
+    name: 'Arc',
+    description: 'Every hit sparks to a nearby alien, but it fires slower.',
+    lives: START_LIVES,
+    stats: { ...BASE_STATS, chain: ARC_CHAIN, fireInterval: BASE_STATS.fireInterval * ARC_INTERVAL_FACTOR },
+  },
+  siege: {
+    id: 'siege',
+    name: 'Siege',
+    description: 'Heavy bolts hit twice as hard and tunnel through bunkers, but it fires slowly.',
+    lives: START_LIVES,
+    stats: {
+      ...BASE_STATS,
+      damage: SIEGE_DAMAGE,
+      tunnel: 1,
+      fireInterval: BASE_STATS.fireInterval * SIEGE_INTERVAL_FACTOR,
+      shotSpeed: BASE_STATS.shotSpeed * SIEGE_SHOT_SPEED_FACTOR,
+    },
   },
 };
 

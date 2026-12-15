@@ -1,11 +1,12 @@
 import type { WaveDef } from './types';
 
 // The waves of a run, as data. Rows run top to bottom, one character per column:
-// 'd' drone, 'w' warden, 'v' diver, 'c' carrier, 's' splitter, 't' warper, 'm' mender, '.' empty slot. At most 6 columns by
+// 'd' drone, 'w' warden, 'v' diver, 'c' carrier, 's' splitter, 't' warper, 'm' mender, 'e' egg,
+// 'g' stinger, '.' empty slot. At most 6 columns by
 // 5 rows, so a formation always fits the field with room to march.
 //
-// A run is three sectors of five waves, each ending in a boss: the Brood Mother (wave 5), the Hive
-// Mind (wave 10) and the Hive Heart (wave 15). The run is won after the last wave; WAVE_COUNT is
+// A run is four sectors of five waves, each ending in a boss: the Brood Mother (wave 5), the Hive
+// Mind (wave 10) and the Hive Heart (wave 15); sector 4 (waves 16-19) is the Queen's court. The run is won after the last wave; WAVE_COUNT is
 // the length of this list, so it follows. Boss Rush plays only the boss waves (see run.ts).
 
 /**
@@ -110,6 +111,49 @@ export const WAVES: readonly WaveDef[] = [
   },
   // 15: the Hive Heart. No formation; the boss has its own attacks, so these numbers are unused.
   { rows: [], boss: 'hiveHeart', marchSpeed: 0, fireRate: 0, diveRate: 0, sector: 3 },
+  // Sector 4, the Queen's court. Armoured like sector 3, and a step faster and busier than wave 14
+  // (33, 1.4, 0.3).
+  // 16: Eggs ('e') sit among the formation; each hatches into a Diver that dives at once.
+  {
+    rows: ['wweeww', 'deddde', 'eddvde', 'dddddd'],
+    marchSpeed: 33,
+    fireRate: 1.35,
+    diveRate: 0.22,
+    sector: 4,
+    armour: 1,
+  },
+  // 17: Stingers ('g') mark a line at the ship and fire along it; reinforcements dock at half strength.
+  {
+    rows: ['.gwwg.', 'dvddvd', 'gddddg', 'dddddd'],
+    marchSpeed: 34,
+    fireRate: 1.4,
+    diveRate: 0.26,
+    sector: 4,
+    reinforce: 'wddw',
+    armour: 1,
+  },
+  // 18: resin walls squeeze the ship's row, with Eggs and Stingers together.
+  {
+    rows: ['wgmmgw', 'eddvde', 'dedded', 'dddddd'],
+    marchSpeed: 34,
+    fireRate: 1.45,
+    diveRate: 0.26,
+    sector: 4,
+    wallRate: 0.18,
+    armour: 1,
+  },
+  // 19: everything: the weave, walls, reinforcements, Eggs, Stingers, Warpers and Menders.
+  {
+    rows: ['gwttwg', 'emddme', 'dvedvd', 'edddde', 'dddddd'],
+    marchSpeed: 35,
+    fireRate: 1.5,
+    diveRate: 0.3,
+    sector: 4,
+    behaviours: ['weave'],
+    reinforce: 'dgwwgd',
+    wallRate: 0.2,
+    armour: 1,
+  },
 ];
 
 export const WAVE_COUNT = WAVES.length;

@@ -5,8 +5,8 @@ import { createRun } from './run';
 import type { PlayerStats, ShipId } from './types';
 
 describe('SHIPS', () => {
-  it('lists the four ships in card order, each with a one-line trade-off ending in a full stop', () => {
-    expect(SHIP_IDS).toEqual(['breaker', 'interceptor', 'lancer', 'bastion']);
+  it('lists the six ships in card order, each with a one-line trade-off ending in a full stop', () => {
+    expect(SHIP_IDS).toEqual(['breaker', 'interceptor', 'lancer', 'bastion', 'arc', 'siege']);
     for (const id of SHIP_IDS) {
       const def = shipDef(id);
       expect(def.id).toBe(id);
@@ -51,8 +51,28 @@ describe('SHIPS', () => {
     expect(def.stats).toEqual({ ...BASE_STATS, shieldPerWave: 1, speed: BASE_STATS.speed * 0.85 });
   });
 
+  it('the Arc sparks every hit on to one more alien, and fires 20% slower', () => {
+    const def = shipDef('arc');
+    expect(def.lives).toBe(START_LIVES);
+    expect(def.stats).toEqual({ ...BASE_STATS, chain: 1, fireInterval: BASE_STATS.fireInterval * 1.2 });
+    expect(def.description).toMatch(/spark/i);
+  });
+
+  it('the Siege fires slow, heavy bolts that hit twice as hard and tunnel through bunkers', () => {
+    const def = shipDef('siege');
+    expect(def.lives).toBe(START_LIVES);
+    expect(def.stats).toEqual({
+      ...BASE_STATS,
+      damage: 2,
+      tunnel: 1,
+      fireInterval: BASE_STATS.fireInterval * 1.75,
+      shotSpeed: BASE_STATS.shotSpeed * 0.85,
+    });
+    expect(def.description).toMatch(/bunkers/);
+  });
+
   it('changes nothing else about a ship that the card does not say', () => {
-    const named = ['speed', 'fireInterval', 'shotsPerVolley', 'spreadAngle', 'pierce', 'shieldPerWave'] as const;
+    const named = ['speed', 'fireInterval', 'shotsPerVolley', 'spreadAngle', 'pierce', 'shieldPerWave', 'chain', 'damage', 'tunnel', 'shotSpeed'] as const;
     const rest = (stats: Readonly<PlayerStats>) => Object.fromEntries(Object.entries(stats).filter(([k]) => !(named as readonly string[]).includes(k)));
     for (const id of SHIP_IDS) expect(rest(shipDef(id).stats)).toEqual(rest(BASE_STATS));
   });

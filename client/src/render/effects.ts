@@ -14,7 +14,7 @@ const MAX_PENDING = 24;
 const MAX_RINGS = 4;
 
 const FIRE = [0xfff27a, 0xffd36a, 0xffb04f, 0xff6a3d, 0xffffff];
-const KIND_COLOR: Record<AlienKind, number> = { drone: 0xb04cff, warden: 0xff4fd8, diver: 0xff6a3d, carrier: 0x3fd6a0, splitter: 0xc0392b, mini: 0xc0392b, warper: 0xa46bff, mender: 0x4fff9b };
+const KIND_COLOR: Record<AlienKind, number> = { drone: 0xb04cff, warden: 0xff4fd8, diver: 0xff6a3d, carrier: 0x3fd6a0, splitter: 0xc0392b, mini: 0xc0392b, warper: 0xa46bff, mender: 0x4fff9b, egg: 0xeae0f5, stinger: 0x7a3fc0 };
 const SHIP_BURST = [0xffffff, 0x9ffbff, 0x4ff0ff, 0xffd36a, 0xff6a3d];
 const SPARK = [0xffffff, 0xfff27a, 0xffd36a];
 /** The colour of each power-up's icon, for pickup sparkles. */
@@ -38,6 +38,11 @@ const HEART_DEATH_BURST = [0xffffff, 0xff56da, 0xf5c542, 0xc6f23c, 0xff4fd8, 0xf
 /** The Hive Heart's beat: hot magenta and white; a cut vein: its red flesh with the acid and gold of its glow. */
 const HEART_SPARK = [0xff56da, 0xffffff, 0xff4fd8];
 export const VEIN_SHARDS: readonly number[] = [0xd9334d, 0x8e2a3c, 0xc6f23c, 0xf5c542, 0xffffff];
+/** Sector 4: an Egg's shell breaking (pearl, rose and the gold light inside), and a Stinger's sting. */
+const EGG_SHARDS: readonly number[] = [0xeae0f5, 0xd98aae, 0xffd36a, 0xffffff];
+const STING_SPARK: readonly number[] = [0xff7ab8, 0xffe9f6, 0xffffff];
+/** Reinforcements arriving: violet and pearl motes falling in from the top. */
+export const REINFORCE_SPARK: readonly number[] = [0xeae0f5, 0x9a7ac8, 0xffffff];
 /** Sector 2's reds: a Splitter's seam, the Hive Mind's ring segments, and a bunker's crumbs. */
 export const SPLIT_SPARK: readonly number[] = [0xff8a3d, 0xffe14f, 0xc0392b, 0xffffff];
 export const SEGMENT_SHARDS: readonly number[] = [0xd04a64, 0x8e2a3c, 0xff5a5a, 0xffffff];
@@ -87,6 +92,9 @@ const COLORS = [
     ...MINE_RED,
     ...MINE_DUST,
     ...PINCER_TRAIL.flat(),
+    ...EGG_SHARDS,
+    ...STING_SPARK,
+    ...REINFORCE_SPARK,
   ]),
 ];
 
@@ -374,6 +382,22 @@ export class Effects {
   }
 
   /** The ship was hit: a bigger burst and a shake. */
+  /** An Egg hatched: its shell bursts into shards, with a ring of the gold light inside. */
+  eggHatch(x: number, y: number): void {
+    this.sparksIn(x, y, EGG_SHARDS, 9, 55);
+    this.wave(x, y, 2, 11, 0.22, 1, 0xffd36a);
+  }
+
+  /** A Stinger fired: a small pink flare at its sting. */
+  stingFlash(x: number, y: number): void {
+    this.sparksIn(x, y, STING_SPARK, 5, 50);
+  }
+
+  /** A resin wall grew in: a short, small shake. */
+  resinThud(): void {
+    this.kick(SHAKE_SECONDS * 0.4, 1);
+  }
+
   shipHit(x: number, y: number): void {
     this.emit(x, y, 26, SHIP_BURST, 95, 3.2, 0.6);
     this.kick(SHAKE_SECONDS, SHAKE_PIXELS);

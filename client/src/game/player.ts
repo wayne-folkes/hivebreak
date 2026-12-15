@@ -189,7 +189,9 @@ export function tryFire(player: PlayerState, input: ShipInput, newId: () => numb
   for (let i = 0; i < count; i++) {
     const angle = (i - (count - 1) / 2) * stats.spreadAngle;
     const x = player.x + (i - (count - 1) / 2) * VOLLEY_SPACING;
-    shots.push(make('normal', x, Math.sin(angle) * stats.shotSpeed, Math.cos(angle) * stats.shotSpeed));
+    const shot = make('normal', x, Math.sin(angle) * stats.shotSpeed, Math.cos(angle) * stats.shotSpeed);
+    if (stats.tunnel > 0) shot.tunnel = true;
+    shots.push(shot);
   }
   if (stats.overchargeEvery > 0 && player.volleys % stats.overchargeEvery === 0) {
     shots.push(

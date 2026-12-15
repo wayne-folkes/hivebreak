@@ -85,6 +85,11 @@ describe('attackTime', () => {
  */
 const EVENTS: Record<RunEvent['type'], RunEvent> = {
   specialChosen: { type: 'specialChosen', playerId: 0, special: 'pulseBomb' },
+  eggHatched: { type: 'eggHatched', alienId: 1, x: 0, y: 40 },
+  stingerAim: { type: 'stingerAim', alienId: 1, x: 0, y: 60, angle: -1.57 },
+  stingerFired: { type: 'stingerFired', alienId: 1, x: 0, y: 54, angle: -1.57 },
+  resinWall: { type: 'resinWall', wallId: 1, side: -1, state: 'grow' },
+  reinforcements: { type: 'reinforcements', count: 4 },
   chainSpark: { type: 'chainSpark', fromX: 0, fromY: 0, toX: 10, toY: 10 },
   wellConsumed: { type: 'wellConsumed', x: 0, y: 0 },
   waveStart: { type: 'waveStart', wave: 0 },

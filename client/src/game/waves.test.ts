@@ -5,11 +5,11 @@ import { SLOT_SPACING_X, spawnFormation } from './formation';
 import { WAVES, WAVE_COUNT, waveAlienCount, waveColumns } from './waves';
 
 describe('WAVES', () => {
-  it('has fifteen waves in three sectors of five, each ending in its boss', () => {
-    expect(WAVE_COUNT).toBe(15);
+  it('has three sectors of five, each ending in its boss, then the four waves of sector 4', () => {
+    expect(WAVE_COUNT).toBe(19);
     expect(WAVES.map((w) => w.boss).filter(Boolean)).toEqual(['broodMother', 'hiveMind', 'hiveHeart']);
     expect([4, 9, 14].map((i) => WAVES[i].boss)).toEqual(['broodMother', 'hiveMind', 'hiveHeart']);
-    WAVES.forEach((w, i) => expect(w.sector).toBe(i < 5 ? 1 : i < 10 ? 2 : 3));
+    WAVES.forEach((w, i) => expect(w.sector).toBe(i < 5 ? 1 : i < 10 ? 2 : i < 15 ? 3 : 4));
   });
 
   it('fits every formation in at most 6 columns and 5 rows, with room to march', () => {
@@ -21,7 +21,7 @@ describe('WAVES', () => {
   });
 
   it('uses only known alien letters', () => {
-    for (const w of WAVES) for (const row of w.rows) expect(row).toMatch(/^[dwvcstm.]+$/);
+    for (const w of WAVES) for (const row of w.rows) expect(row).toMatch(/^[dwvcstmeg.]+$/);
   });
 
   it('brings in wardens, carriers and divers from wave 2', () => {
@@ -127,8 +127,8 @@ describe('waveAlienCount', () => {
     expect(waveColumns({ rows: ['.ww.', 'ddddd'], marchSpeed: 1, fireRate: 0, diveRate: 0, sector: 1 })).toBe(5);
   });
 
-  it('armours sector 3: each alien gets one extra hit point when the wave spawns', () => {
-    for (const w of WAVES) expect(w.armour ?? 0).toBe(w.sector === 3 && !w.boss ? 1 : 0);
+  it('armours sectors 3 and 4: each alien gets one extra hit point when the wave spawns', () => {
+    for (const w of WAVES) expect(w.armour ?? 0).toBe(w.sector >= 3 && !w.boss ? 1 : 0);
     const { aliens } = spawnFormation(WAVES[11], ((id) => () => id++)(1));
     for (const a of aliens) expect(a.hp).toBe(ALIEN_SPECS[a.kind].hp + 1);
   });

@@ -1,7 +1,7 @@
 import { Color, Scene } from 'three';
 import type { Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Effects } from './effects';
+import { Effects, REINFORCE_SPARK } from './effects';
 
 function visibleCount(scene: Scene): number {
   let n = 0;
@@ -22,6 +22,21 @@ describe('Effects', () => {
     expect(visibleCount(scene)).toBe(13);
     fx.update(1);
     expect(visibleCount(scene)).toBe(0);
+  });
+
+  it('gives every particle a material: the sector 4 bursts included', () => {
+    const scene = new Scene();
+    const fx = new Effects(scene);
+    fx.eggHatch(0, 0);
+    fx.stingFlash(10, 10);
+    fx.sparksIn(0, 100, REINFORCE_SPARK, 6, 30);
+    fx.explode(0, 0, 'egg');
+    fx.explode(0, 0, 'stinger');
+    const bad: string[] = [];
+    scene.traverse((o) => {
+      if ((o as Mesh).isMesh && o.visible && !(o as Mesh).material) bad.push(o.name || o.type);
+    });
+    expect(bad).toEqual([]);
   });
 
   it('never grows past its pool, however many bursts it is given', () => {

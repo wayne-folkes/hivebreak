@@ -747,7 +747,7 @@ kbd {
 
 /* The ship cards are pick cards with an icon and meters. On a phone: icon and text on one row, the meters under them. */
 .ship-card {
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr);
   grid-template-areas:
     'icon info'
     'stats stats'
@@ -758,8 +758,8 @@ kbd {
 }
 
 .ship-icon {
-  width: 96px;
-  height: 96px;
+  width: 64px;
+  height: 64px;
   image-rendering: pixelated;
   object-fit: contain;
 }
@@ -846,7 +846,7 @@ kbd {
 
 @media (min-width: 720px) {
   .ship-cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .ship-card {
@@ -862,6 +862,8 @@ kbd {
 
   .ship-card .ship-icon {
     justify-self: center;
+    width: 96px;
+    height: 96px;
   }
 
   .ship-stats {

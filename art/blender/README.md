@@ -1,8 +1,9 @@
 # Hivebreak models (Blender scripts)
 
 The ship, aliens and shots are built from Python, so the models are reproducible and diffable.
-Needs Blender 5.x locally (`brew install --cask blender`); the exported `.glb` files are
-committed, so CI and Vercel never need it.
+Needs Blender 5.x or 4.5 LTS locally (`brew install --cask blender`; on an Intel Mac, where there is
+no 5.x build, use 4.5 LTS from blender.org). Both rebuild every model to the same size, centre,
+triangles and nodes. The exported `.glb` files are committed, so CI and Vercel never need it.
 
 ## Run
 
@@ -16,7 +17,7 @@ That runs `blender -b --factory-startup --python ../art/blender/build.py`, which
 
 1. builds it (`player.py`, `drone.py`, `warden.py`, `diver.py`, `shots.py`, `carrier.py`, `brood_mother.py`,
    `pickups.py`, `helper.py`, `splitter.py`, `mini.py`, `hive_mind.py`, `interceptor.py`, `lancer.py`,
-   `bastion.py`, `missile.py`, `well.py`, each with `build()`; a module may set `PREVIEW = {size, spacing}`),
+   `bastion.py`, `missile.py`, `well.py`, ..., `egg.py`, `stinger.py`, `arc.py`, `siege.py`, each with `build()`; a module may set `PREVIEW = {size, spacing}`),
 2. exports `client/public/models/<name>.glb`,
 3. renders `art/previews/<name>.png` (256x256, orthographic front view, Workbench), and
 4. at the end, `check.py` re-imports every `.glb` and prints its size and triangle count.
@@ -26,8 +27,8 @@ The previews use Blender's studio lighting, so colours look a little greyer than
 
 ## Ship icons
 
-`npm run icons` (from `client/`; `icons.py`) renders the four ships (Breaker = `player`, Interceptor,
-Lancer, Bastion) front view, 32x32, transparent, flat-lit (true material colours), no anti-aliasing and
+`npm run icons` (from `client/`; `icons.py`) renders the six ships (Breaker = `player`, Interceptor,
+Lancer, Bastion, Arc, Siege) front view, 32x32, transparent, flat-lit (true material colours), no anti-aliasing and
 hard 0/1 alpha, into `client/public/ships/<id>.png`. All share one scale (1.25 px per unit). The UI shows
 them at 3x with `image-rendering: pixelated`. It is separate from `npm run models`.
 
@@ -69,6 +70,10 @@ them at 3x with `image-rendering: pixelated`. It is separate from `npm run model
 | `well.glb` | `well` | `shell`, `core` (`glow`), `ring`, `ring2` (pivots at the centre, spin about the screen axis) | 17.6 x 17.3 |
 | `hive_heart.glb` | `hive_heart` | `heart`, `heart_core`, `vein_0`..`vein_3` (0 upper left, 1 upper right, 2 lower left, 3 lower right) | 108 x 52 |
 | `shots.glb` | `shot_player`, `shot_alien` | `bolt`, `diamond` | 1.6 x 7, 4 x 4.8 |
+| `egg.glb` | `egg` | `shell`, `crack` (hidden until the last two seconds before it hatches), `cup` | 11.2 x 15.2 |
+| `stinger.glb` | `stinger` | `body`, `wing_L/R` (pivots at the wing roots), `eye_L/R`, `tail`, `tip` (`glow2`, flashes as it fires) | 16 x 15.4 |
+| `arc.glb` | `arc` | the Breaker's rig plus `coil_L/R` (`glow`, the spark coils) | 18.4 x 20.5 |
+| `siege.glb` | `siege` | the Breaker's rig plus `muzzle` (`glow`, at the barrel's end) | 21.8 x 21.9 |
 
 ## Slice 2a models
 

@@ -269,6 +269,39 @@ export function partsFor(event: RunEvent): Part[] {
     case 'heartBeat':
       // Lub-dub: two low thumps, the second softer, under the ring of shots going out.
       return [tone(70, 0.12, 'sine', 0.22, 38), tone(60, 0.1, 'sine', 0.14, 34, 0.16)];
+    // Sector 4.
+    case 'eggHatched':
+      // A wet crack, then a chirp as the Diver breaks out (its dive whistle follows).
+      return [
+        { kind: 'noise', from: 1800, to: 400, dur: 0.08, filter: 'bandpass', q: 2, vol: 0.14 },
+        tone(900, 0.08, 'square', 0.06, 1500, 0.05),
+      ];
+    case 'stingerAim':
+      // A thin rising whine for as long as the line shows, so the bolt can be heard coming.
+      return [tone(700, 0.85, 'sawtooth', 0.035, 2200)];
+    case 'stingerFired':
+      // A sharp hiss-snap: faster and brighter than an ordinary alien shot.
+      return [
+        tone(2400, 0.09, 'square', 0.08, 600),
+        { kind: 'noise', from: 6000, to: 2000, dur: 0.08, filter: 'highpass', q: 0.8, vol: 0.08 },
+      ];
+    case 'resinWall':
+      if (event.state === 'warn') {
+        // A low creak, as the resin is marked.
+        return [tone(95, 0.5, 'sawtooth', 0.05, 140)];
+      }
+      if (event.state === 'grow') {
+        // A thick squelch as it grows in.
+        return [
+          { kind: 'noise', from: 300, to: 900, dur: 0.35, filter: 'lowpass', q: 3, vol: 0.14 },
+          tone(70, 0.3, 'sine', 0.12, 110),
+        ];
+      }
+      if (event.state === 'shrink') return [{ kind: 'noise', from: 900, to: 250, dur: 0.3, filter: 'lowpass', q: 2, vol: 0.06 }];
+      return [];
+    case 'reinforcements':
+      // A rising three-note horn call from above.
+      return arpeggio([392, 523, 659], 0.08, 'sawtooth', 0.07, 2);
     case 'rushBonus':
       // A bright run up for beating a boss under par.
       return arpeggio([784, 988, 1175, 1568], 0.06, 'square', 0.1, 3);

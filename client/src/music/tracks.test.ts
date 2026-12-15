@@ -15,8 +15,8 @@ const tokensIn = (text: string): string[] => text.split(/\s+/).filter((t) => t !
 const barLengths = (text: string): number[] => text.split('|').map((bar) => tokensIn(bar).length);
 
 describe('the soundtrack', () => {
-  it('has the six tracks, each filed under its own id', () => {
-    expect(Object.keys(TRACKS).sort()).toEqual(['boss', 'heart', 'sector1', 'sector2', 'sector3', 'title']);
+  it('has the seven tracks, each filed under its own id', () => {
+    expect(Object.keys(TRACKS).sort()).toEqual(['boss', 'heart', 'sector1', 'sector2', 'sector3', 'sector4', 'title']);
     for (const [id, song] of Object.entries(TRACKS)) expect(song.id).toBe(id);
   });
 
@@ -87,7 +87,7 @@ describe('the soundtrack', () => {
     expect(title.channels.some((c) => c.name === 'lead')).toBe(true);
   });
 
-  it.each([TRACKS.sector1, TRACKS.sector2, TRACKS.sector3].map((s) => [s.id, s] as const))(
+  it.each([TRACKS.sector1, TRACKS.sector2, TRACKS.sector3, TRACKS.sector4].map((s) => [s.id, s] as const))(
     '%s: base stands alone (drums and bass), with mid, high and danger layers',
     (_id, song) => {
       const base = song.channels.filter((c) => c.layer === 'base');
@@ -122,6 +122,22 @@ describe('the soundtrack', () => {
         expect(hits.find((n) => n.at === at && n.drum === 'k')?.accent, `bar ${bar + 1} lub`).toBe(true);
         expect(hits.some((n) => n.at === at + 2 && n.drum === 'k'), `bar ${bar + 1} dub`).toBe(true);
       }
+    }
+  });
+
+  it('sector 4 is the fastest sector, with its own music and a snare roll into every phrase end', () => {
+    const bass = (song: Song) => song.channels.find((c) => c.name === 'bass')?.loop;
+    const s4 = TRACKS.sector4;
+    for (const other of [TRACKS.sector1, TRACKS.sector2, TRACKS.sector3]) {
+      expect(s4.bpm).toBeGreaterThan(other.bpm);
+      expect(bass(s4)).not.toBe(bass(other));
+    }
+    const drums = s4.channels.find((c) => c.name === 'drums');
+    const hits = parsePattern(drums?.loop ?? '', true).notes;
+    for (let bar = 3; bar < s4.loopSteps / s4.stepsPerBar; bar += 4) {
+      const last = (bar + 1) * s4.stepsPerBar;
+      const snares = hits.filter((n) => n.drum === 's' && n.at >= last - 6 && n.at < last);
+      expect(snares.length, `bar ${bar + 1} roll`).toBe(6);
     }
   });
 

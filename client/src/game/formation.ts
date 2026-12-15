@@ -59,7 +59,7 @@ export const WEAVE_SPEED = 16;
  */
 export const PINCER_SECONDS = 2;
 
-const KINDS: Record<string, AlienKind> = { d: 'drone', w: 'warden', v: 'diver', c: 'carrier', s: 'splitter', t: 'warper', m: 'mender' };
+export const KINDS: Record<string, AlienKind> = { d: 'drone', w: 'warden', v: 'diver', c: 'carrier', s: 'splitter', t: 'warper', m: 'mender', e: 'egg', g: 'stinger' };
 
 // Scratch space for stepFormation, so a step allocates nothing; the sim is synchronous.
 const slottedScratch: Alien[] = [];

@@ -15,7 +15,7 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { FIELD_HEIGHT, FIELD_WIDTH } from '../game/playfield';
-import { BLOBS3, NEBULA3_LEVELS, NEBULA_BLOCK, buildNebula } from './nebula';
+import { BLOBS3, BLOBS4, NEBULA3_LEVELS, NEBULA4_LEVELS, NEBULA_BLOCK, buildNebula } from './nebula';
 
 // The starfield: single-pixel stars in three layers that drift down at different speeds, which
 // reads as depth. It has its own flat (untilted) camera and is drawn first, behind everything,
@@ -33,12 +33,14 @@ interface Layer {
   warm: number;
   /** The colour in sector 3's acid sky. */
   acid: number;
+  /** The colour in sector 4's royal sky. */
+  royal: number;
 }
 
 const LAYERS: readonly Layer[] = [
-  { count: 44, speed: 5, color: 0x342d66, twinkle: 0, warm: 0x6b2a3a, acid: 0x3a4a1e },
-  { count: 28, speed: 11, color: 0x5b52a0, twinkle: 0.1, warm: 0xa8503f, acid: 0x76902c },
-  { count: 14, speed: 22, color: 0x8f86c9, twinkle: 0.3, warm: 0xd9826b, acid: 0xc6f23c },
+  { count: 44, speed: 5, color: 0x342d66, twinkle: 0, warm: 0x6b2a3a, acid: 0x3a4a1e, royal: 0x30205e },
+  { count: 28, speed: 11, color: 0x5b52a0, twinkle: 0.1, warm: 0xa8503f, acid: 0x76902c, royal: 0x9a7ac8 },
+  { count: 14, speed: 22, color: 0x8f86c9, twinkle: 0.3, warm: 0xd9826b, acid: 0xc6f23c, royal: 0xeae0f5 },
 ];
 
 /** The sky colour. Also the first palette colour. */
@@ -47,17 +49,19 @@ const SKY = 0x07040f;
 export const SKY_RED = 0x12040a;
 /** Sector 3's sky: a touch of green in the black. */
 export const SKY_ACID = 0x090f05;
+/** Sector 4's sky: deep indigo. */
+export const SKY_ROYAL = 0x0a0618;
+/** The sectors' looks: a sector blend runs from 0 (sector 1) to SECTOR_LOOKS - 1 (sector 4). */
+export const SECTOR_LOOKS = 4;
 
 /**
- * How much of each sector's look a sector blend holds: 0 is sector 1, 1 sector 2 and 2 sector 3,
- * and a value between two blends those two (so a change of sector fades from one look to the
- * next, never through the third). Written into `out` as [sector 1, sector 2, sector 3].
+ * How much of each sector's look a sector blend holds: 0 is sector 1, 1 sector 2, 2 sector 3 and
+ * 3 sector 4, and a value between two blends those two (so a change of sector fades from one look
+ * to the next, never through a third). Written into `out` as [sector 1, sector 2, sector 3, sector 4].
  */
 export function sectorWeights(blend: number, out: number[]): number[] {
-  const b = Math.min(2, Math.max(0, blend));
-  out[0] = Math.max(0, 1 - b);
-  out[1] = b <= 1 ? b : 2 - b;
-  out[2] = Math.max(0, b - 1);
+  const b = Math.min(SECTOR_LOOKS - 1, Math.max(0, blend));
+  for (let i = 0; i < SECTOR_LOOKS; i++) out[i] = Math.max(0, 1 - Math.abs(b - i));
   return out;
 }
 
@@ -69,6 +73,7 @@ export class Starfield {
   private readonly baseColors: Float32Array;
   private readonly warmColors: Float32Array;
   private readonly acidColors: Float32Array;
+  private readonly royalColors: Float32Array;
   private readonly column: Int16Array;
   private readonly startRow: Float32Array;
   private readonly speed: Float32Array;
@@ -82,11 +87,13 @@ export class Starfield {
   private readonly tintColor = new Color();
   private readonly skyRed = new Color(SKY_RED);
   private readonly skyAcid = new Color(SKY_ACID);
-  private readonly weights = [1, 0, 0];
+  private readonly skyRoyal = new Color(SKY_ROYAL);
+  private readonly weights = [1, 0, 0, 0];
   private tintAmount = 0;
   private sectorBlend = 0;
   private readonly nebula: Mesh;
   private readonly nebula3: Mesh;
+  private readonly nebula4: Mesh;
   private readonly skyBase = new Color(SKY);
   private tintSky = new Color(SKY);
   /** How much of sector 3's nebula shows (before its slow breathing). */
@@ -103,12 +110,16 @@ export class Starfield {
     // Sector 3's is another texture, in front of sector 2's so a fade between them crosses over.
     this.nebula3 = this.nebulaMesh(buildNebula(FIELD_WIDTH, FIELD_HEIGHT, NEBULA_BLOCK, NEBULA3_LEVELS, BLOBS3));
     this.nebula3.position.z = -4.4;
+    // Sector 4's, in front of sector 3's for the same reason.
+    this.nebula4 = this.nebulaMesh(buildNebula(FIELD_WIDTH, FIELD_HEIGHT, NEBULA_BLOCK, NEBULA4_LEVELS, BLOBS4));
+    this.nebula4.position.z = -4.3;
     this.total = LAYERS.reduce((n, l) => n + l.count, 0);
     this.positions = new Float32Array(this.total * 3);
     this.colors = new Float32Array(this.total * 3);
     this.baseColors = new Float32Array(this.total * 3);
     this.warmColors = new Float32Array(this.total * 3);
     this.acidColors = new Float32Array(this.total * 3);
+    this.royalColors = new Float32Array(this.total * 3);
     this.column = new Int16Array(this.total);
     this.startRow = new Float32Array(this.total);
     this.speed = new Float32Array(this.total);
@@ -121,6 +132,7 @@ export class Starfield {
     const c = new Color();
     const warm = new Color();
     const acid = new Color();
+    const royal = new Color();
     let i = 0;
     for (const layer of LAYERS) {
       c.setHex(layer.color);
@@ -134,6 +146,7 @@ export class Starfield {
         this.colors.set([c.r, c.g, c.b], i * 3);
         this.warmColors.set(warm.setHex(layer.warm).toArray(), i * 3);
         this.acidColors.set(acid.setHex(layer.acid).toArray(), i * 3);
+        this.royalColors.set(royal.setHex(layer.royal).toArray(), i * 3);
       }
     }
     this.geometry.setAttribute('position', new BufferAttribute(this.positions, 3));
@@ -180,22 +193,25 @@ export class Starfield {
 
   /**
    * Blends the whole sky between the sectors' looks: 0 is sector 1, 1 is sector 2 (a red cast, the
-   * red nebula, warm stars) and 2 is sector 3 (a green cast, the acid nebula, acid-green stars).
+   * red nebula, warm stars), 2 is sector 3 (a green cast, the acid nebula, acid-green stars) and 3
+   * is sector 4 (an indigo cast, the violet nebula, lilac and pearl stars).
    */
   setSector(blend: number): void {
-    this.sectorBlend = Math.min(2, Math.max(0, blend));
+    this.sectorBlend = Math.min(SECTOR_LOOKS - 1, Math.max(0, blend));
     const w = sectorWeights(this.sectorBlend, this.weights);
-    // Each sky colour added in by its weight (the three weights add up to 1).
+    // Each sky colour added in by its weight (the weights add up to 1).
     this.skyBase.setRGB(
-      this.skyColor.r * w[0] + this.skyRed.r * w[1] + this.skyAcid.r * w[2],
-      this.skyColor.g * w[0] + this.skyRed.g * w[1] + this.skyAcid.g * w[2],
-      this.skyColor.b * w[0] + this.skyRed.b * w[1] + this.skyAcid.b * w[2],
+      this.skyColor.r * w[0] + this.skyRed.r * w[1] + this.skyAcid.r * w[2] + this.skyRoyal.r * w[3],
+      this.skyColor.g * w[0] + this.skyRed.g * w[1] + this.skyAcid.g * w[2] + this.skyRoyal.g * w[3],
+      this.skyColor.b * w[0] + this.skyRed.b * w[1] + this.skyAcid.b * w[2] + this.skyRoyal.b * w[3],
     );
     this.applySky();
     (this.nebula.material as MeshBasicMaterial).opacity = w[1];
     this.nebula.visible = w[1] > 0.01;
     this.nebulaAcidOpacity = w[2];
     this.nebula3.visible = w[2] > 0.01;
+    (this.nebula4.material as MeshBasicMaterial).opacity = w[3];
+    this.nebula4.visible = w[3] > 0.01;
   }
 
   /** Moves the stars to where they are `time` seconds into the run. */
@@ -213,9 +229,9 @@ export class Starfield {
       pos[i * 3 + 1] = FIELD_HEIGHT / 2 - row - 0.5;
       const on = this.twinkles[i] === 1 && Math.sin(time * 4 + this.phase[i]) > 0.92;
       const j = i * 3;
-      const r = on ? this.white.r : this.baseColors[j] * w[0] + this.warmColors[j] * w[1] + this.acidColors[j] * w[2];
-      const g = on ? this.white.g : this.baseColors[j + 1] * w[0] + this.warmColors[j + 1] * w[1] + this.acidColors[j + 1] * w[2];
-      const b = on ? this.white.b : this.baseColors[j + 2] * w[0] + this.warmColors[j + 2] * w[1] + this.acidColors[j + 2] * w[2];
+      const r = on ? this.white.r : this.baseColors[j] * w[0] + this.warmColors[j] * w[1] + this.acidColors[j] * w[2] + this.royalColors[j] * w[3];
+      const g = on ? this.white.g : this.baseColors[j + 1] * w[0] + this.warmColors[j + 1] * w[1] + this.acidColors[j + 1] * w[2] + this.royalColors[j + 1] * w[3];
+      const b = on ? this.white.b : this.baseColors[j + 2] * w[0] + this.warmColors[j + 2] * w[1] + this.acidColors[j + 2] * w[2] + this.royalColors[j + 2] * w[3];
       col[i * 3] = r + (this.tintColor.r - r) * tint;
       col[i * 3 + 1] = g + (this.tintColor.g - g) * tint;
       col[i * 3 + 2] = b + (this.tintColor.b - b) * tint;

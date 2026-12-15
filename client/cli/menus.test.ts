@@ -620,9 +620,10 @@ describe('how to play', () => {
     expect(text).not.toContain('KEY REPEAT');
   });
 
-  it('covers fifteen waves, the Hive Heart and Boss Rush', () => {
+  it('covers nineteen waves, sector 4, the Hive Heart and Boss Rush', () => {
     const text = render(howToMenu('release', () => {}), 62, 100).replace(/\s+/g, ' ');
-    expect(text).toContain('fifteen waves');
+    expect(text).toContain('nineteen waves');
+    expect(text).toContain('Stingers');
     expect(text).toContain('THE HIVE HEART');
     expect(text).toContain('BOSS RUSH');
   });

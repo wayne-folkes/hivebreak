@@ -14,6 +14,7 @@ import {
   SHIP_COLOUR,
   SHIP_FLAMES,
   SHIP_SPRITES,
+  STING_ROSE,
   WARPER_TEAL,
   WINGMAN_SPRITE,
   alienPalette,
@@ -44,6 +45,8 @@ import { hasPowerUp, helperPosition } from '../src/game/powerups';
 import { ACID_HALF_WIDTH } from '../src/game/hazards';
 import { WAVE_INTRO_SECONDS } from '../src/game/run';
 import { MEND_INTERVAL, WARP_SECONDS } from '../src/game/sector3';
+import { STING_AIM_SECONDS } from '../src/game/sector4';
+import { WALL_WARN_SECONDS } from '../src/game/walls';
 import { SHIPS } from '../src/game/ships';
 import { isBursting } from '../src/game/special';
 import { synergyDef } from '../src/game/synergies';
@@ -101,13 +104,21 @@ const DANGER = 0xff6b6b;
 const GOLD = 0xffe14f;
 
 /** The sky at the top and bottom of the field, by situation: a faint gradient gives it depth. */
-const SKY = { normal: [0x07040f, 0x1a1030], red: [0x12040a, 0x2e0a16], acid: [0x040703, 0x131a06], frozen: [0x06142a, 0x12405c], slow: [0x0c0820, 0x2c1a66] } as const;
-const WALL = { normal: 0x2c2450, red: 0x4a0f24, acid: 0x3a4a12 } as const;
+const SKY = { normal: [0x07040f, 0x1a1030], red: [0x12040a, 0x2e0a16], acid: [0x040703, 0x131a06], royal: [0x0a0618, 0x221547], frozen: [0x06142a, 0x12405c], slow: [0x0c0820, 0x2c1a66] } as const;
+const WALL = { normal: 0x2c2450, red: 0x4a0f24, acid: 0x3a4a12, royal: 0x4a2f72 } as const;
 
 /** Sector 3's colours: acid green and gold. */
 const ACID = 0xc6f23c;
 const GOLD3 = 0xf5c542;
 const MEND_GREEN = 0x4fff9b;
+
+/** Sector 4's colours: the Queen's court, royal violet with rose and resin amber. */
+const ROSE = STING_ROSE;
+const RESIN = 0xd9973a;
+const RESIN_DARK = 0x6e4216;
+const RESIN_LIGHT = 0xffd36a;
+/** An Egg cracks and rocks over its last this-many seconds (as on the web). */
+const EGG_CRACK_SECONDS = 2;
 
 export const POWER_UP_COLOUR: Record<PowerUpKind, Rgb> = { spread: 0xffb04f, laser: 0x4ff0ff, slow: 0x9b7bff, helper: 0x4fff9b };
 const POWER_UP_LETTER: Record<PowerUpKind, string> = { spread: 'S', laser: 'L', slow: 'T', helper: 'H' };
@@ -134,7 +145,7 @@ function killColours(kind: keyof typeof ALIEN_SPRITES): Rgb[] {
 
 /** The sky colours (top, bottom) for a sector's normal look. */
 function skyFor(sector: Sector): readonly [Rgb, Rgb] {
-  return sector === 3 ? SKY.acid : sector === 2 ? SKY.red : SKY.normal;
+  return sector === 4 ? SKY.royal : sector === 3 ? SKY.acid : sector === 2 ? SKY.red : SKY.normal;
 }
 
 // Starfield -------------------------------------------------------------------------------------
@@ -146,11 +157,11 @@ interface Star {
   phase: number;
 }
 
-/** Pixels per second each layer scrolls down, and its colours (cool for sector 1, warm for sector 2, acid for sector 3). */
+/** Pixels per second each layer scrolls down, and its colours (cool for sector 1, warm for sector 2, acid for sector 3, royal for sector 4). */
 const STAR_LAYERS = [
-  { speed: 1.5, count: 28, cool: 0x342d66, warm: 0x6b2a3a, acid: 0x2c3a10 },
-  { speed: 3.2, count: 18, cool: 0x5b52a0, warm: 0xa8503f, acid: 0x5f7a1c },
-  { speed: 6.5, count: 9, cool: 0x8f86c9, warm: 0xd9826b, acid: 0xb9d94a },
+  { speed: 1.5, count: 28, cool: 0x342d66, warm: 0x6b2a3a, acid: 0x2c3a10, royal: 0x30205e },
+  { speed: 3.2, count: 18, cool: 0x5b52a0, warm: 0xa8503f, acid: 0x5f7a1c, royal: 0x8a3f64 },
+  { speed: 6.5, count: 9, cool: 0x8f86c9, warm: 0xd9826b, acid: 0xb9d94a, royal: 0xd98aae },
 ] as const;
 
 /** Stars from a fixed seed, so the field looks the same every run. */
@@ -248,9 +259,9 @@ export class FieldView {
             const name = def?.boss ? BOSS_NAMES[def.boss].toUpperCase() : null;
             this.banner('wave', `BOSS ${rushBossLabel(run.rush.stage, run.rush.stages.length)}`, name, 0xa8203c, WAVE_INTRO_SECONDS);
           } else if (sector) {
-            const acid = sectorStart?.type === 'sectorStart' && sectorStart.sector === 3;
-            this.banner('wave', sector.title, sector.sub, acid ? 0x4f6b12 : 0xa8203c, WAVE_INTRO_SECONDS);
-            this.flashWash(acid ? ACID : 0xff5a3c, 0.16, 0.7);
+            const n = sectorStart?.type === 'sectorStart' ? sectorStart.sector : 2;
+            this.banner('wave', sector.title, sector.sub, n === 4 ? 0x6a2a8a : n === 3 ? 0x4f6b12 : 0xa8203c, WAVE_INTRO_SECONDS);
+            this.flashWash(n === 4 ? ROSE : n === 3 ? ACID : 0xff5a3c, 0.16, 0.7);
           } else {
             const boss = def?.boss ? `BOSS: ${BOSS_NAMES[def.boss].toUpperCase()}` : null;
             this.banner('wave', `WAVE ${e.wave + 1}`, boss, def?.boss ? 0xa8203c : 0x6a1a8a, WAVE_INTRO_SECONDS);
@@ -419,6 +430,29 @@ export class FieldView {
           }
           break;
         }
+        case 'eggHatched': {
+          const p = toPixel(e.x, e.y);
+          fx.burst({ x: p.px, y: p.py, count: 10, speed: 20, life: 0.4, colours: [0xffffff, 0xeae0f5, 0xd98aae, 0x8a3f64], gravity: 30 });
+          fx.ring(p.px, p.py, 1, 7, 0.2, 0xeae0f5);
+          break;
+        }
+        case 'stingerFired': {
+          const p = toPixel(e.x, e.y);
+          fx.burst({ x: p.px, y: p.py, count: 5, speed: 14, life: 0.25, colours: [0xffffff, ROSE] });
+          break;
+        }
+        case 'resinWall': {
+          if (e.state !== 'grow') break;
+          const edge = e.side < 0 ? 1 : FIELD_PX_W - 2;
+          const y = toPixel(0, SHIP_Y).py;
+          fx.burst({ x: edge, y, count: 10, speed: 18, life: 0.4, colours: [RESIN_LIGHT, RESIN, RESIN_DARK], gravity: 20, spreadY: 3 });
+          break;
+        }
+        case 'reinforcements': {
+          // The new row arrives from the top: a curtain of rose sparks along the top edge.
+          for (let i = 0; i < 6; i++) fx.burst({ x: (FIELD_PX_W * (i + 0.5)) / 6, y: 1, count: 3, speed: 10, life: 0.5, colours: [0xffffff, ROSE, 0x9a7ac8], gravity: 18 });
+          break;
+        }
         case 'mineBurst': {
           const p = toPixel(e.x, e.y);
           if (e.cause === 'shot') {
@@ -503,6 +537,7 @@ export class FieldView {
     this.drawMines(cv, run);
     this.drawBoss(cv, run, mood);
     this.drawAcid(cv, run);
+    this.drawResinWalls(cv, run);
     for (const player of run.players) this.drawShip(cv, run, player);
     this.drawShots(cv, run, mood);
     this.fx.draw(cv);
@@ -561,7 +596,8 @@ export class FieldView {
     for (const s of this.stars) {
       const layer = STAR_LAYERS[s.layer];
       const y = (s.y + this.starTime * layer.speed) % FIELD_PX_H;
-      let c: Rgb = !m.frozen && !m.slowed && m.sector === 2 ? layer.warm : !m.frozen && !m.slowed && m.sector === 3 ? layer.acid : layer.cool;
+      const normal = !m.frozen && !m.slowed;
+      let c: Rgb = normal && m.sector === 2 ? layer.warm : normal && m.sector === 3 ? layer.acid : normal && m.sector === 4 ? layer.royal : layer.cool;
       if (m.frozen) c = mix(c, 0xd3f1ff, 0.55);
       else if (m.slowed) c = mix(c, 0x52ddeb, 0.5);
       // The near stars twinkle.
@@ -694,7 +730,60 @@ export class FieldView {
       if (a.kind === 'mender' && a.flash <= 0 && (a.mendTimer ?? MEND_INTERVAL) < 0.45 && Math.floor(run.time * 16) % 2 === 0) {
         pal = { ...pal, b: m.tint(lighten(MEND_GREEN, 0.35)), h: m.tint(0xffffff), d: m.tint(MEND_GREEN) };
       }
-      drawSpriteCentred(cv, frames[frameIndex], px, py, pal);
+      let x = px;
+      // An Egg in its last two seconds cracks rose and rocks from side to side, faster as it goes.
+      if (a.kind === 'egg' && a.hatch !== undefined && a.hatch < EGG_CRACK_SECONDS && a.flash <= 0) {
+        pal = { ...pal, d: m.tint(ROSE) };
+        x += Math.floor(run.time * (6 + (EGG_CRACK_SECONDS - a.hatch) * 6)) % 2 === 0 ? -1 : 1;
+      }
+      if (a.kind === 'stinger' && a.aim) this.drawStingLine(cv, px, py, a.aim.angle, a.aim.timeLeft, run.time);
+      drawSpriteCentred(cv, frames[frameIndex], x, py, pal);
+    }
+  }
+
+  /**
+   * A Stinger's aim: a dashed rose line from its tail down to the field's bottom along the angle it
+   * will fire at, blinking faster as the shot nears.
+   */
+  private drawStingLine(cv: Canvas, px: number, py: number, angle: number, timeLeft: number, time: number): void {
+    const u = Math.min(1, Math.max(0, 1 - timeLeft / STING_AIM_SECONDS));
+    const on = (time * (3 + 9 * u)) % 1 < 0.6;
+    const alpha = on ? 0.45 + 0.5 * u : 0.15;
+    const ux = Math.cos(angle) / ART_PER_PX_X;
+    const uy = -Math.sin(angle) / ART_PER_PX_Y;
+    const step = 1 / Math.max(Math.abs(ux), Math.abs(uy));
+    const crawl = Math.floor(time * 12);
+    for (let i = 2; i < 200; i++) {
+      const x = Math.round(px + ux * step * i);
+      const y = Math.round(py + 2 + uy * step * i);
+      if (y >= FIELD_PX_H || x < 0 || x >= FIELD_PX_W) break;
+      if (Math.floor((i - crawl) / 2) % 2 === 0) cv.blend(x, y, ROSE, alpha);
+    }
+  }
+
+  /** Resin walls: an amber slab from the side over the ship's rows, with a light lip; a blinking edge marker while 'warn'. */
+  private drawResinWalls(cv: Canvas, run: RunState): void {
+    const top = Math.round(toPixel(0, SHIP_Y + 20).py);
+    for (const wall of run.walls) {
+      if (wall.state === 'warn') {
+        const u = Math.min(1, Math.max(0, 1 - wall.timeLeft / WALL_WARN_SECONDS));
+        if ((run.time * (3 + 9 * u)) % 1 >= 0.6) continue;
+        const x = wall.side < 0 ? 0 : FIELD_PX_W - 1;
+        for (let y = top; y < FIELD_PX_H; y++) cv.blend(x, y, RESIN_LIGHT, y % 2 === 0 ? 0.9 : 0.4);
+        continue;
+      }
+      const cols = Math.round(wall.width / ART_PER_PX_X);
+      if (cols <= 0) continue;
+      for (let i = 0; i < cols; i++) {
+        const x = wall.side < 0 ? i : FIELD_PX_W - 1 - i;
+        const lip = i === cols - 1;
+        for (let y = top; y < FIELD_PX_H; y++) {
+          // Honeycomb: darker cells in a staggered pattern.
+          const cell = (Math.floor(y / 2) + (i % 2)) % 3 === 0;
+          cv.set(x, y, lip ? RESIN_LIGHT : cell ? RESIN_DARK : RESIN);
+        }
+        cv.set(x, top - 1, lip ? RESIN : RESIN_LIGHT);
+      }
     }
   }
 
@@ -867,6 +956,15 @@ export class FieldView {
 
     switch (s.kind) {
       case 'normal':
+        if (s.tunnel) {
+          // A Siege's heavy bolt: wide and orange.
+          put(0, 0xffffff);
+          put(1, 0xffd36a);
+          put(2, 0xff8a45);
+          put(0, 0xff8a45, -1);
+          put(0, 0xff8a45, 1);
+          break;
+        }
         put(0, 0xffffff);
         put(1, 0x9dfafd);
         break;
@@ -904,6 +1002,13 @@ export class FieldView {
         put(1, 0x2a5b80, 1);
         break;
       case 'enemy':
+        if (s.sting) {
+          // A Stinger's bolt: longer, rose, with a white head.
+          put(0, m.tint(0xffffff));
+          put(1, m.tint(ROSE));
+          put(2, m.tint(darken(ROSE, 0.4)));
+          break;
+        }
         put(0, m.tint(0xffb04f));
         put(1, m.tint(0xff4a3a));
         break;
@@ -1240,7 +1345,7 @@ export class FieldView {
   // Walls, status lines and panels ----------------------------------------------------------------
 
   private drawWalls(frame: Frame, layout: Layout, m: Mood): void {
-    const wall = m.sector === 3 ? WALL.acid : m.sector === 2 ? WALL.red : WALL.normal;
+    const wall = m.sector === 4 ? WALL.royal : m.sector === 3 ? WALL.acid : m.sector === 2 ? WALL.red : WALL.normal;
     const sky = skyFor(m.sector)[0];
     for (let r = 0; r < FIELD_ROWS; r++) {
       frame.text(layout.fieldCol - 1, layout.fieldRow + r, '│', wall, sky);
