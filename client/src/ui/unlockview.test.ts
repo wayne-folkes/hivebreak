@@ -93,6 +93,7 @@ describe('ship entries', () => {
 
   it('serves icons from /ships', () => {
     expect(shipIconUrl('bastion')).toBe('/ships/bastion.png');
+    expect(shipIconUrl('bastion', 'cel')).toBe('/ships/cel/bastion.png');
   });
 });
 

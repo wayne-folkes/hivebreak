@@ -92,7 +92,7 @@ options.
 - `art/blender/`: Blender Python scripts for the models; `art/previews/` has a render of each.
 - `client/public/models/`: the exported `.glb` models.
 - `client/design/`: sources for the favicon and the link-preview image; `render.sh` regenerates the
-  PNGs in `client/public/` with headless Chrome.
+  PNGs in `client/public/` with headless Chrome, and `ship-icons.sh` the cel-shaded ship icons.
 - `docs/`: requirements and the slice plans.
 
 ## Licence

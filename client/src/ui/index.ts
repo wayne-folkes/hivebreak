@@ -1,7 +1,9 @@
+import '@fontsource/bangers/latin-400.css';
 import '@fontsource/silkscreen/400.css';
 import '@fontsource/silkscreen/700.css';
 
-// The menus and HUD, all plain DOM. Markup is in client/index.html, styles in src/style.css.
+// The menus and HUD, all plain DOM. Markup is in client/index.html, styles in src/style.css
+// (and src/cel.css for the cel-shaded look).
 
 export { Banner } from './banner';
 export { byId, MenuCard } from './card';

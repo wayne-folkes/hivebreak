@@ -26,9 +26,9 @@ import {
 // What the unlock cards show, worked out from the progress: no DOM in here, so it is unit-tested
 // on its own. The cards (ship.ts, special.ts, unlocked.ts, unlocks.ts) only turn these into markup.
 
-/** Where a ship's 32x32 icon is served from (client/public/ships). */
-export function shipIconUrl(id: ShipId): string {
-  return `/ships/${id}.png`;
+/** Where a ship's icon is served from (client/public/ships): 32x32 pixel art, or 192x192 cel-shaded. */
+export function shipIconUrl(id: ShipId, style: 'cel' | 'pixel' = 'pixel'): string {
+  return style === 'cel' ? `/ships/cel/${id}.png` : `/ships/${id}.png`;
 }
 
 /** The milestone that unlocks something, as "Reach sector 2", or null for the starting pool. */

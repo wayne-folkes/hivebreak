@@ -14,7 +14,7 @@ Decided with you on 2026-12-15:
   between Cel-shaded and Pixel art, saved with the other settings. It applies at once, mid-run too.
 - **A fresh branch from main**, carrying over only the cel parts of the concept.
 
-It ships as **three releases**:
+It ships as **four releases**:
 
 - **6a, the look:** the art-style setting and live switch; the full-resolution cel renderer (two-
   step toon ramp, heavier ink outlines, a halftone ink pass); a halftone sky with posterised clouds
@@ -23,8 +23,10 @@ It ships as **three releases**:
 - **6a.1, a bolder look:** brighter, flatter skies with clean halftone fringes; a toon ramp that puts
   a real shadow side on every model; heavier ink outlines, round the shots too; no second halftone
   over the sky.
+- **6a.2, comic menus and HUD:** cream paper cards with ink borders, Bangers lettering, caption-box
+  prompts, sound-effect wave banners and cel ship icons.
 - **6b, effects and polish:** bigger comic bursts for boss parts and boss kills, ink speed lines on
-  the Wyrm's dives, a comic HUD and menu treatment, outline weight tuned per model, and a phone
+  the Wyrm's dives, outline weight tuned per model, and a phone
   performance pass (dropping the multisampling or the pixel ratio when frames run slow).
 
 Not in this slice: the other concept styles; new models.
@@ -35,7 +37,8 @@ Not in this slice: the other concept styles; new models.
   including mid-run with no lost state, and the choice survives a reload; the pixel-art look is
   unchanged; each sector has its own cel sky; bunkers read as inked shapes and still show damage
   cell by cell.
-- 6b: boss hits and kills read as comic panels; the HUD matches the look; cel holds a steady frame
+- 6a.2: every menu and the HUD match the look, and still fit a 320px-wide phone.
+- 6b: boss hits and kills read as comic panels; cel holds a steady frame
   rate on a mid-range phone.
 - Both: tests, typecheck and build pass; CI is green.
 
@@ -59,3 +62,6 @@ Not in this slice: the other concept styles; new models.
 - Bunkers: the mask is uploaded with a one-cell border and sampled smoothly; a threshold gives a
   clean edge, a band around it gives the ink line, and a sample above and below gives the light
   top and dark underside.
+- Menus and HUD: `src/cel.css`, loaded after `style.css` and all under `[data-art='cel']` (set on the
+  page's root element with the style), so it switches with the canvas and the pixel art's CSS is
+  untouched. The ship icons are drawn from the game's models by `client/design/ship-icons.sh`.
