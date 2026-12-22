@@ -9,6 +9,7 @@ import { loadLastShip, saveLastShip } from './app/lastship';
 import { RunLog } from './app/runlog';
 import { safeStorage } from './app/storage';
 import { Sound, loadMusicSettings, loadSoundSettings, saveMusicSettings, saveSoundSettings } from './game/audio';
+import { bossDefeated } from './game/boss';
 import { Controls } from './game/controls';
 import { GamepadInput } from './game/gamepad';
 import { Keyboard } from './game/input';
@@ -37,6 +38,7 @@ import { completesSynergy } from './game/synergies';
 import { stackCount } from './game/upgrades';
 import { WAVES } from './game/waves';
 import { Music } from './music/music';
+import { BOSS_DEATH_SECONDS } from './render/effects';
 import { GameView } from './render/view';
 import { devArtStyle, loadArtStyle, saveArtStyle } from './render/artstyle';
 import type { ArtStyle } from './render/artstyle';
@@ -86,6 +88,8 @@ const STEP = 1 / 120;
 const MAX_FRAME = 0.25;
 /** How long a finished run plays on before its result card opens, so the last explosion shows. */
 const END_DELAY = 1.2;
+/** How long a beaten boss blows up for before any card opens over it: its string of bursts, then the last blast. */
+const BOSS_FINALE = BOSS_DEATH_SECONDS + 0.9;
 /** How long a finished demo run lingers before the next one starts, seconds. */
 const DEMO_RESTART = 2;
 
@@ -836,8 +840,10 @@ function frame(now: number): void {
     sound.handle(events);
     scoreEvents(events);
     if (mode === 'playing' && !paused) {
-      if (run.phase === 'upgradePick') openPick();
-      else if ((run.phase === 'won' || run.phase === 'lost') && run.phaseTime >= END_DELAY) finishRun();
+      // Boss Rush's starting picks already hold their first boss, unbeaten: those open at once.
+      const bossDown = run.boss !== null && bossDefeated(run.boss);
+      if (run.phase === 'upgradePick' && run.phaseTime >= (bossDown ? BOSS_FINALE : 0)) openPick();
+      else if ((run.phase === 'won' || run.phase === 'lost') && run.phaseTime >= (bossDown ? BOSS_FINALE : END_DELAY)) finishRun();
     }
     hud.update(run, controls.lastUsed);
     const player = run.players[0];

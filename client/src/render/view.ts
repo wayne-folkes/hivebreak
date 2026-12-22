@@ -25,7 +25,8 @@ import { WAVES } from '../game/waves';
 import type { Alien, AlienKind, BossKind, BossState, PlayerState, PowerUpKind, RunEvent, RunState, Shot, ShipId } from '../game/types';
 import { AcidView } from './acidview';
 import type { ArtStyle } from './artstyle';
-import { CelPost, Starbursts } from './cel';
+import { BOSS_BURST_LAYERS, CelPost, Starbursts } from './cel';
+import { FocusLines, KILL_WORD, SoundWords, SpeedLines } from './comic';
 import { ArcView } from './arcs';
 import { BeamView } from './beams';
 import { BossBeamView, rayToFieldEdge } from './bossbeams';
@@ -193,6 +194,26 @@ class ViewPool {
   }
 }
 
+/** The cel look's boss effects, and the colour of the boss they are for. */
+interface BossFx {
+  bursts: Starbursts;
+  words: SoundWords;
+  focus: FocusLines;
+  speed: SpeedLines;
+  rim: number;
+}
+
+const bossFxParts = (fx: BossFx) => [fx.bursts, fx.words, fx.focus, fx.speed] as const;
+
+/** Each boss's colour round its comic bursts. */
+const BOSS_RIM: Record<BossKind, number> = {
+  broodMother: 0xff5fcf,
+  hiveMind: 0xff4b3a,
+  hiveHeart: 0xff3d8b,
+  hiveQueen: 0xb77bff,
+  hiveWyrm: 0x3fd98a,
+};
+
 interface ShipView {
   /** The ship this view is the model of. */
   id: ShipId;
@@ -262,6 +283,8 @@ export class GameView {
   /** Cel-shaded only: the full-resolution frame with its ink pass, and the comic starbursts. */
   private readonly post: CelPost | null = null;
   private readonly bursts: Starbursts | null = null;
+  /** Cel-shaded only: the bosses' comic effects. */
+  private readonly bossFx: BossFx | null = null;
   private readonly kit = new ModelKit();
   private fitNow: Fit;
 
@@ -374,6 +397,13 @@ export class GameView {
         { scene: this.scene, camera: this.camera },
       ]);
       this.bursts = new Starbursts(this.scene);
+      this.bossFx = {
+        bursts: new Starbursts(this.scene, 6, BOSS_BURST_LAYERS, 15, 24),
+        words: new SoundWords(),
+        focus: new FocusLines(this.scene),
+        speed: new SpeedLines(this.scene),
+        rim: BOSS_RIM.broodMother,
+      };
       // A brighter key light and less fill, so the two-step ramp splits each form into a clear lit
       // and shadow side.
       this.sun.intensity = 3.8;
@@ -385,6 +415,7 @@ export class GameView {
     this.sun.position.set(-2, 3, 4);
     this.scene.add(this.sun);
     this.effects = new Effects(this.scene);
+    if (cel) this.effects.onDeathBurst = (x, y, big) => this.popDeath(x, y, big);
     this.bunkers = new BunkerView(this.scene, style);
     this.bossBeams = new BossBeamView(this.scene, this.effects);
     this.beams = new BeamView(this.scene, this.effects);
@@ -407,7 +438,7 @@ export class GameView {
 
   /** Loads the models. Call once before the first `render`. */
   async load(): Promise<void> {
-    await this.kit.load(import.meta.env.BASE_URL, this.style);
+    await Promise.all([this.kit.load(import.meta.env.BASE_URL, this.style), this.bossFx?.words.load(this.scene)]);
     const make = (name: ModelName) => () => this.kit.create(name);
     this.alienViews = {
       drone: new ViewPool(this.scene, make('drone')),
@@ -576,6 +607,7 @@ export class GameView {
     this.facing.clear();
     this.effects.clear();
     this.bursts?.clear();
+    if (this.bossFx) for (const fx of bossFxParts(this.bossFx)) fx.clear();
     this.beams.clear();
     this.stun.clear();
     this.arcs.clear();
@@ -645,6 +677,7 @@ export class GameView {
     for (const e of events) this.playEvent(run, e);
     this.effects.update(dt);
     this.bursts?.update(dt);
+    if (this.bossFx) for (const fx of bossFxParts(this.bossFx)) fx.update(dt);
     this.arcs.update(dt);
     this.wellView?.update(run.well, dt, this.time);
     this.bossShieldFlash = Math.max(0, this.bossShieldFlash - dt);
@@ -732,7 +765,7 @@ export class GameView {
   }
 
   private playEvent(run: RunState, e: RunEvent): void {
-    if (this.bursts) this.popBurst(e);
+    if (this.bursts) this.popBurst(run, e);
     switch (e.type) {
       case 'alienKilled':
         this.effects.explode(e.x, e.y, e.kind);
@@ -938,12 +971,34 @@ export class GameView {
   }
 
   /** Cel-shaded: a comic starburst for a kill or a boss hit, sized to the blow. */
-  private popBurst(e: RunEvent): void {
+  private popBurst(run: RunState, e: RunEvent): void {
     const bursts = this.bursts!;
+    const boss = this.bossFx!;
     if (e.type === 'alienKilled') bursts.pop(e.x, e.y, 9);
-    else if (e.type === 'bossPartDestroyed') bursts.pop(e.x, e.y, 18, 0.45);
     else if (e.type === 'bossPartHit') bursts.pop(e.x, e.y, 4, 0.12);
-    else if (e.type === 'bossKilled') bursts.pop(e.x, e.y, 46, 0.8);
+    else if (e.type === 'bossPartDestroyed') {
+      if (run.boss) boss.rim = BOSS_RIM[run.boss.kind];
+      // The Mind's segments and the Wyrm's coils go by the handful, so they get a smaller burst and no word.
+      const small = e.part === 'segment' || e.part === 'coil';
+      boss.bursts.pop(e.x, e.y, small ? 16 : 25, small ? 0.35 : 0.5, boss.rim);
+      // Above the part, clear of the shots on their way down from the boss.
+      if (!small) boss.words.part(e.x, e.y + 17, 19, 0.7);
+    } else if (e.type === 'bossKilled') {
+      boss.rim = BOSS_RIM[e.kind];
+      boss.bursts.pop(e.x, e.y, 34, 0.5, boss.rim);
+    } else if (e.type === 'wyrmDive' && e.state === 'strike') bursts.pop(e.x, e.y - 4, 15, 0.3);
+  }
+
+  /** Cel-shaded: a boss's death bursts, as each goes off: small stars, then the last blast fills the field. */
+  private popDeath(x: number, y: number, big: boolean): void {
+    const boss = this.bossFx!;
+    if (!big) {
+      this.bursts!.pop(x, y, 13, 0.35);
+      return;
+    }
+    boss.focus.start(x, y);
+    boss.bursts.pop(x, y, 74, 0.95, boss.rim);
+    boss.words.say(KILL_WORD, x, y, 40, 1);
   }
 
   private playSpecial(special: string, x: number, y: number): void {
@@ -1488,6 +1543,8 @@ export class GameView {
     const x = known ? this.sample.x : boss.x;
     const y = known ? this.sample.y : boss.y;
     model.holder.position.set(x, y, 0);
+    // The Wyrm swooping down leaves speed lines (the sample's step is one 1/120 s sim step).
+    if (known && boss.wyrmDive?.state === 'down') this.bossFx?.speed.trail(x, y, this.sample.dx * 120, this.sample.dy * 120, dt);
 
     const dying = this.bossDying >= 0;
     if (boss.kind !== 'hiveQueen') for (const image of this.queenImages) image.holder.visible = false;

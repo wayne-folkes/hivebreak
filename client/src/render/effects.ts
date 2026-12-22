@@ -149,6 +149,8 @@ export class Effects {
   private shakeLeft = 0;
   private shakeTotal = SHAKE_SECONDS;
   private shakeScale = 0;
+  /** Told of each burst of a boss's death as it goes off (the cel look adds its comic bursts); `big` is the last one. */
+  onDeathBurst: ((x: number, y: number, big: boolean) => void) | null = null;
   /** A tiny random source of our own, so effects never touch the sim's seeded RNG. */
   private seed = 12345;
 
@@ -560,16 +562,20 @@ export class Effects {
       this.pendingDelay[i] = -1;
       const x = this.pendingX[i];
       const y = this.pendingY[i];
+      this.onDeathBurst?.(x, y, this.pendingBig[i] === 1);
       if (this.pendingBig[i] === 1) {
         this.emit(x, y, 44, this.deathColors(), 150, 4.6, 0.8);
         this.emit(x, y, 24, FIRE, 90, 3.6, 0.7);
-        this.waves.start(x, y, 8, 130, 0.5, 4, 0xffffff);
-        if (this.deathStyle === 1) this.waves.start(x, y, 4, 90, 0.6, 3, 0xff5a5a);
-        if (this.deathStyle === 2) {
-          // Three rings, one behind the other: magenta, gold and acid.
-          this.waves.start(x, y, 4, 110, 0.55, 3, 0xff56da);
-          this.waves.start(x, y, 2, 80, 0.65, 3, 0xf5c542);
-          this.waves.start(x, y, 2, 55, 0.75, 2, 0xc6f23c);
+        // The cel look's own blast takes the place of the rings, which would cross its lettering.
+        if (!this.onDeathBurst) {
+          this.waves.start(x, y, 8, 130, 0.5, 4, 0xffffff);
+          if (this.deathStyle === 1) this.waves.start(x, y, 4, 90, 0.6, 3, 0xff5a5a);
+          if (this.deathStyle === 2) {
+            // Three rings, one behind the other: magenta, gold and acid.
+            this.waves.start(x, y, 4, 110, 0.55, 3, 0xff56da);
+            this.waves.start(x, y, 2, 80, 0.65, 3, 0xf5c542);
+            this.waves.start(x, y, 2, 55, 0.75, 2, 0xc6f23c);
+          }
         }
         this.waveFlash(this.deathStyle === 1 ? 0xffb0a0 : this.deathStyle === 2 ? 0xffe6f8 : 0xffffff, 0.4, 0.3);
       } else {

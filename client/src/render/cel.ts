@@ -254,27 +254,38 @@ interface Burst {
   size: number;
 }
 
-const BURSTS = 16;
-/** Ink, yellow and cream: the three layers of a burst, back to front. */
-const BURST_COLOURS = [0x050308, 0xffd23c, 0xfff7d6];
+/** One star of a burst: its colour, and the radii of its points and of the notches between them. */
+type BurstLayer = readonly [color: number, outer: number, inner: number];
 
-/** Comic starbursts: an ink star, a yellow star and a cream heart, popping out and fading. */
+/** Ink, yellow and cream: the three layers of a burst, back to front. */
+const BURST_LAYERS: readonly BurstLayer[] = [
+  [0x050308, 1.18, 0.62],
+  [0xffd23c, 1, 0.52],
+  [0xfff7d6, 0.55, 0.3],
+];
+/** A boss's bigger burst has a rim in the boss's own colour (given to `pop`) inside the ink. */
+export const BOSS_BURST_LAYERS: readonly BurstLayer[] = [
+  [0x050308, 1.12, 0.7],
+  [0xff5fcf, 1.02, 0.64],
+  [0xffd23c, 0.78, 0.46],
+  [0xfff7d6, 0.44, 0.26],
+];
+
+/** Comic effects don't fade, which turns flat colours to mud: they shrink away over the end of their life (`u`, 0 to 1). */
+export const snapOut = (u: number): number => (u < 0.75 ? 1 : 1 - ((u - 0.75) / 0.25) ** 2);
+
+/** Comic starbursts: an ink star, a yellow star and a cream heart, popping out and snapping away. */
 export class Starbursts {
   private readonly bursts: Burst[] = [];
   private cursor = 0;
 
-  constructor(scene: Scene) {
-    for (let i = 0; i < BURSTS; i++) {
+  constructor(scene: Scene, count = 16, layers = BURST_LAYERS, points = 11, order = 20) {
+    for (let i = 0; i < count; i++) {
       const group = new Group();
-      const mats = BURST_COLOURS.map((color) => new MeshBasicMaterial({ color, transparent: true, depthWrite: false, depthTest: false }));
-      const layers: [number, number][] = [
-        [1.18, 0.62],
-        [1, 0.52],
-        [0.55, 0.3],
-      ];
-      layers.forEach(([outer, inner], k) => {
-        const mesh = new Mesh(new ShapeGeometry(starShape(11, outer, inner, 0.45, 17 + i * 31 + k)), mats[k]);
-        mesh.renderOrder = 20 + k;
+      const mats = layers.map(([color]) => new MeshBasicMaterial({ color, transparent: true, depthWrite: false, depthTest: false }));
+      layers.forEach(([, outer, inner], k) => {
+        const mesh = new Mesh(new ShapeGeometry(starShape(points, outer, inner, 0.45, 17 + i * 31 + k)), mats[k]);
+        mesh.renderOrder = order + k;
         group.add(mesh);
       });
       group.visible = false;
@@ -284,9 +295,10 @@ export class Starbursts {
     }
   }
 
-  /** Pops a burst of radius `size` (world units) at (x, y), lasting `life` seconds. */
-  pop(x: number, y: number, size: number, life = 0.32): void {
+  /** Pops a burst of radius `size` (world units) at (x, y), lasting `life` seconds; `rim` recolours its second layer. */
+  pop(x: number, y: number, size: number, life = 0.32, rim?: number): void {
     const b = this.bursts[this.cursor];
+    if (rim !== undefined) b.mats[1].color.setHex(rim);
     this.cursor = (this.cursor + 1) % this.bursts.length;
     b.group.position.set(x, y, 8);
     b.group.rotation.z = Math.random() * Math.PI;
@@ -305,9 +317,7 @@ export class Starbursts {
         continue;
       }
       const pop = u < 0.2 ? u / 0.2 : 1 + (u - 0.2) * 0.15;
-      b.group.scale.setScalar(b.size * pop);
-      const fade = u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4;
-      for (const m of b.mats) m.opacity = fade;
+      b.group.scale.setScalar(b.size * pop * snapOut(u));
     }
   }
 
