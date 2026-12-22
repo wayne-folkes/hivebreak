@@ -374,8 +374,10 @@ export class GameView {
         { scene: this.scene, camera: this.camera },
       ]);
       this.bursts = new Starbursts(this.scene);
-      // A brighter key light, so the two-step ramp splits each form into a clear lit and shadow side.
-      this.sun.intensity = 3;
+      // A brighter key light and less fill, so the two-step ramp splits each form into a clear lit
+      // and shadow side.
+      this.sun.intensity = 3.8;
+      this.hemi.intensity = 0.75;
     }
 
     this.scene.add(this.hemi);
@@ -420,7 +422,7 @@ export class GameView {
       stinger: new ViewPool(this.scene, make('stinger')),
     };
     this.mineViews = new ViewPool(this.scene, () => this.makeMine());
-    this.acid = new AcidView(this.scene, this.effects, make('acid_drop'), ACID_HALF_WIDTH);
+    this.acid = new AcidView(this.scene, this.effects, make('acid_drop'), ACID_HALF_WIDTH, this.style);
     this.warpGhosts = Array.from({ length: WARP_GHOSTS }, () => this.makeWarpGhost());
     this.playerShots = new ViewPool(this.scene, make('shot_player'));
     this.alienShots = new ViewPool(this.scene, make('shot_alien'));

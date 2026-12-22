@@ -14,12 +14,15 @@ Decided with you on 2026-12-15:
   between Cel-shaded and Pixel art, saved with the other settings. It applies at once, mid-run too.
 - **A fresh branch from main**, carrying over only the cel parts of the concept.
 
-It ships as **two releases**:
+It ships as **three releases**:
 
 - **6a, the look:** the art-style setting and live switch; the full-resolution cel renderer (two-
   step toon ramp, heavier ink outlines, a halftone ink pass); a halftone sky with posterised clouds
   in each sector's colours, fading between sectors like the pixel nebulae; inked bunkers that
   crack cleanly as they are eaten; starbursts on kills and boss hits.
+- **6a.1, a bolder look:** brighter, flatter skies with clean halftone fringes; a toon ramp that puts
+  a real shadow side on every model; heavier ink outlines, round the shots too; no second halftone
+  over the sky.
 - **6b, effects and polish:** bigger comic bursts for boss parts and boss kills, ink speed lines on
   the Wyrm's dives, a comic HUD and menu treatment, outline weight tuned per model, and a phone
   performance pass (dropping the multisampling or the pixel ratio when frames run slow).
@@ -47,11 +50,12 @@ Not in this slice: the other concept styles; new models.
 - Switching style rebuilds the view in place: a new `GameView` loads (the models come from the
   browser cache), takes over the run's state with `reset` and `stepped`, and the old one releases
   its WebGL context. Effects already in flight are dropped; nothing in the run changes.
-- Models: cel swaps the three-step toon ramp for a two-step one, lifts saturation a little and
-  thickens the ink outline; glowing parts stay unlit and unoutlined.
+- Models: cel swaps the three-step toon ramp for a two-step one, split toward the light so the side
+  we see has both tones, lifts saturation a little and thickens the ink outline; glowing parts stay
+  unlit and unoutlined, except the shots, which are inked so they show on the brighter skies.
 - Sky: one shader plane in the starfield's scene replaces the flat sky and pixel nebulae. Each
   sector has a cel palette (sky, cloud shadow, cloud light); the starfield's sector blend and the
-  slow/freeze tint drive its uniforms.
+  slow/freeze tint drive its uniforms. It writes zero alpha, which tells the ink pass to leave it flat.
 - Bunkers: the mask is uploaded with a one-cell border and sampled smoothly; a threshold gives a
   clean edge, a band around it gives the ink line, and a sample above and below gives the light
   top and dark underside.

@@ -36,10 +36,10 @@ export interface CelSkyColours {
 
 /** The sectors' cel skies, in order: deep space, the red hive, the acid fields, the Queen's court. */
 export const CEL_SKIES: readonly CelSkyColours[] = [
-  { sky: 0x110f33, shade: 0x1c1a52, light: 0x2c2a75 },
-  { sky: 0x22081a, shade: 0x46102c, light: 0x741c40 },
-  { sky: 0x0a170c, shade: 0x163012, light: 0x2c5418 },
-  { sky: 0x140b30, shade: 0x2a1a5c, light: 0x46318c },
+  { sky: 0x182668, shade: 0x263c94, light: 0x395cbc },
+  { sky: 0x4a1030, shade: 0x741c3c, light: 0x9c3044 },
+  { sky: 0x143f2a, shade: 0x205c32, light: 0x38803c },
+  { sky: 0x2a1a64, shade: 0x443090, light: 0x664cb8 },
 ];
 
 const NOISE = /* glsl */ `
@@ -56,9 +56,10 @@ float fbm(vec2 p) {
 }`;
 
 /**
- * The cel sky: a full-field plane of posterised clouds (sky, shadow and lit bands with an ink line
- * between them) and halftone dots where one band fades into the next. Its colours are set from the
- * sector blend and the slow/freeze tint; the clouds drift down slowly behind the stars.
+ * The cel sky: a full-field plane of posterised clouds (flat sky, shadow and lit bands with an ink
+ * line between them) and a narrow fringe of halftone dots where one band meets the next. Its colours
+ * are set from the sector blend and the slow/freeze tint; the clouds drift down slowly behind the
+ * stars. It writes zero alpha, which is how the ink pass knows to leave it flat.
  */
 export class CelSky {
   readonly mesh: Mesh;
@@ -89,8 +90,9 @@ export class CelSky {
           float shade = step(0.47, n);
           float light = step(0.6, n);
           vec3 col = mix(mix(uSky, uShade, shade), uLight, light);
-          // Halftone where a band fades into the next: shadow dots on the sky, light dots on the shadow.
-          float tone = smoothstep(0.35, 0.47, n) * (1.0 - shade) + smoothstep(0.52, 0.6, n) * shade * (1.0 - light);
+          // Halftone just outside each band: shadow dots on the sky, light dots on the shadow.
+          float tone = smoothstep(0.42, 0.47, n) * (1.0 - shade) + smoothstep(0.56, 0.6, n) * shade * (1.0 - light);
+          tone *= 0.7;
           vec2 cell = mod(gl_FragCoord.xy, uCell) - uCell * 0.5;
           float dotR = uCell * 0.5 * sqrt(tone);
           float dots = 1.0 - smoothstep(dotR - 0.7, dotR + 0.7, length(cell));
@@ -99,8 +101,8 @@ export class CelSky {
           float w = fwidth(n);
           float edge = min(abs(n - 0.47), abs(n - 0.6)) / max(w, 1e-5);
           float ink = 1.0 - smoothstep(uInk * 0.5, uInk * 0.5 + 1.0, edge);
-          col = mix(col, uSky * 0.35, ink * 0.85);
-          gl_FragColor = vec4(col, 1.0);
+          col = mix(col, uSky * 0.2, ink);
+          gl_FragColor = vec4(col, 0.0);
         }`,
     });
     this.mesh = new Mesh(new PlaneGeometry(FIELD_WIDTH, FIELD_HEIGHT), this.material);
@@ -127,8 +129,8 @@ export class CelSky {
 
   /** Halftone cell size and ink width in device pixels, from the canvas height. */
   setSize(deviceHeight: number): void {
-    this.material.uniforms.uCell.value = Math.max(5, deviceHeight / 150);
-    this.material.uniforms.uInk.value = Math.max(1, deviceHeight / 700);
+    this.material.uniforms.uCell.value = Math.max(5, deviceHeight / 110);
+    this.material.uniforms.uInk.value = Math.max(1, deviceHeight / 400);
   }
 
   update(time: number): void {
@@ -172,23 +174,26 @@ class SceneStackPass extends Pass {
   }
 }
 
-/** Halftone ink in the dark tones (on a rotated grid, like print), with the blacks crushed a little. */
+/**
+ * Halftone ink in the shadow side of the models (on a rotated grid, like print). The sky, marked by
+ * its zero alpha, has halftone of its own and is left alone: two grids over each other turn to mud.
+ */
 const INK_SHADER = {
   uniforms: { tDiffuse: { value: null }, uRes: { value: new Vector2(1, 1) }, uCell: { value: 7 } },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uCell; varying vec2 vUv;
     void main() {
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec4 t = texture2D(tDiffuse, vUv);
+      vec3 c = t.rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       vec2 px = vUv * uRes;
       mat2 rot = mat2(0.7071, -0.7071, 0.7071, 0.7071);
       vec2 cell = mod(rot * px, uCell) - uCell * 0.5;
-      float shade = smoothstep(0.32, 0.05, l);
+      float shade = (1.0 - smoothstep(0.03, 0.2, l)) * 0.4;
       float dotR = uCell * 0.5 * sqrt(shade);
       float ink = 1.0 - smoothstep(dotR - 0.8, dotR + 0.8, length(cell));
-      vec3 col = c * 1.12;
-      col = mix(col, col * 0.25, ink * 0.75 * step(0.004, l));
+      vec3 col = mix(c, c * 0.3, ink * step(0.004, l) * t.a);
       gl_FragColor = vec4(col, 1.0);
     }`,
 };
