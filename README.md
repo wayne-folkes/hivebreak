@@ -2,12 +2,13 @@
 
 [![CI](https://github.com/wayne-folkes/hivebreak/actions/workflows/ci.yml/badge.svg)](https://github.com/wayne-folkes/hivebreak/actions/workflows/ci.yml)
 
-A pixel-art fixed shooter in your browser. Break the alien hive one wave at a time, and pick an
+A comic-book fixed shooter in your browser. Break the alien hive one wave at a time, and pick an
 upgrade after each wave, so every run builds differently. Ships and aliens are real 3D models,
-scripted in Blender and rendered at a low resolution for a crisp pixel look. TypeScript + Vite +
-Three.js, no backend.
+scripted in Blender and cel-shaded with bold ink outlines and halftone skies. Prefer it retro?
+Settings → Graphics switches to crisp pixel art, even mid-run. TypeScript + Vite + Three.js, no
+backend.
 
-<img src="docs/screenshot.png" alt="Hivebreak: a formation of Wardens, Drones and a Diver above the player's ship, with an explosion and shots in flight" width="360">
+<img src="docs/screenshot.png" alt="Hivebreak: a cel-shaded formation of Wardens, Splitters, Drones and a Diver above the player's ship, with a comic starburst, a falling power-up and shots in flight" width="360">
 
 **Play it at [hivebreak.folkes.dev](https://hivebreak.folkes.dev)**, or run it yourself below.
 
@@ -82,8 +83,10 @@ options.
 - `client/src/music/`: the soundtrack, synthesized live: a small sequencer on Web Audio
   (`music.ts`), the song format (`song.ts`, `pattern.ts`) and the songs as data (`tracks/`). In dev,
   `/music.html` auditions the tracks and stingers.
-- `client/src/render/`: the Three.js renderer: models, effects, starfield, palette pass.
-- `client/src/ui/`: menus, HUD and wave banner, as plain DOM.
+- `client/src/render/`: the Three.js renderer: models, effects, starfield, and the two art styles
+  (the cel sky and ink pass in `cel.ts`, the pixel art's palette pass in `post.ts`).
+- `client/src/ui/`: menus, HUD and wave banner, as plain DOM, styled by `style.css`, with
+  the comic look on top in `cel.css`.
 - `client/cli/`: the terminal version: the same simulation, drawn into a cell grid (`frame.ts`,
   `draw.ts`), read from raw key input (`keys.ts`), with text menus (`menus.ts`) and the loop in
   `main.ts`. `npm run build:cli` bundles it into `client/dist-cli/hivebreak.mjs`.
