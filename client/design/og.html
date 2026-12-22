@@ -3,17 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <title>Hivebreak link preview</title>
-    <!-- Source for client/public/og.png (1200x630). Regenerate with design/render.sh. -->
+    <!-- Source for client/public/og.png (1200x630). Regenerate with design/render.sh. The colours, logo
+         and sunburst are the cel look's, from src/cel.css. -->
     <style>
       @font-face {
-        font-family: 'Silkscreen';
-        src: url('../node_modules/@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2') format('woff2');
-        font-weight: 400;
-      }
-      @font-face {
-        font-family: 'Silkscreen';
-        src: url('../node_modules/@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2') format('woff2');
-        font-weight: 700;
+        font-family: 'Bangers';
+        src: url('../node_modules/@fontsource/bangers/files/bangers-latin-400-normal.woff2') format('woff2');
       }
 
       html,
@@ -22,147 +17,122 @@
         width: 1200px;
         height: 630px;
         overflow: hidden;
-        background: #05030f;
       }
 
       .card {
+        --ink: #140b1e;
+        --paper: #fff4d8;
+        --outline:
+          -4px -2px 0 var(--ink), 4px -2px 0 var(--ink), -4px 2px 0 var(--ink), 4px 2px 0 var(--ink),
+          -2px -4px 0 var(--ink), 2px -4px 0 var(--ink), -2px 4px 0 var(--ink), 2px 4px 0 var(--ink);
         position: relative;
         width: 1200px;
         height: 630px;
         overflow: hidden;
-        background:
-          radial-gradient(ellipse 55% 70% at 78% 50%, rgb(176 76 255 / 0.22) 0%, transparent 70%),
-          radial-gradient(ellipse 50% 60% at 15% 85%, rgb(255 79 216 / 0.12) 0%, transparent 70%),
-          #05030f;
-      }
-
-      #stars {
-        position: absolute;
-        inset: 0;
-        image-rendering: pixelated;
+        font-family: 'Bangers', 'Comic Sans MS', sans-serif;
+        color: var(--ink);
+        background: repeating-conic-gradient(from 5deg at 78% 50%, #ffd23c 0 10deg, #ffa62e 10deg 20deg);
       }
 
       .copy {
         position: absolute;
-        left: 72px;
+        left: 64px;
         top: 0;
         bottom: 0;
-        width: 600px;
+        width: 640px;
         display: flex;
         flex-direction: column;
+        align-items: flex-start;
         justify-content: center;
-        gap: 26px;
+        gap: 30px;
       }
 
       .logo {
-        margin: 0;
-        font-family: 'Silkscreen', monospace;
-        font-weight: 700;
-        font-size: 70px;
+        margin: 0 0 6px;
+        font-size: 150px;
+        font-weight: 400;
         line-height: 1;
-        letter-spacing: 0.02em;
-        color: #f5f3ff;
-        text-shadow: 6px 6px 0 #2a0f52;
+        letter-spacing: 0.03em;
+        color: #fffdf6;
+        text-shadow: var(--outline), 11px 11px 0 var(--ink);
         white-space: nowrap;
+        rotate: -4deg;
       }
 
       .logo span {
-        color: #ff4fd8;
+        color: #ff5fcf;
+      }
+
+      .tagline,
+      .chip {
+        border: 4px solid var(--ink);
+        border-radius: 5px;
+        background: #fffdf6;
+        box-shadow: 6px 6px 0 var(--ink);
+        letter-spacing: 0.03em;
       }
 
       .tagline {
         margin: 0;
-        font-family: 'Helvetica Neue', Arial, sans-serif;
-        font-size: 40px;
-        font-weight: 700;
-        line-height: 1.25;
-        color: #e4defc;
+        padding: 12px 22px;
+        font-size: 36px;
+        line-height: 1.1;
+        white-space: nowrap;
+        background: var(--paper);
       }
 
       .chips {
         display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
+        gap: 18px;
       }
 
       .chip {
         padding: 8px 16px;
-        border: 2px solid #3a2f6b;
-        border-radius: 6px;
-        font-family: 'Silkscreen', monospace;
-        font-size: 20px;
-        color: #c9c0f2;
-        background: rgb(22 17 40 / 0.85);
+        font-size: 26px;
       }
 
       .url {
-        font-family: 'Silkscreen', monospace;
-        font-size: 26px;
-        color: #4ff0ff;
+        font-size: 36px;
+        letter-spacing: 0.04em;
       }
 
       .screen {
         position: absolute;
-        right: 84px;
-        top: 35px;
-        padding: 10px;
-        border: 3px solid #3a2f6b;
-        border-radius: 22px;
-        background: #000;
-        box-shadow: 0 0 60px rgb(176 76 255 / 0.35);
+        right: 78px;
+        top: 38px;
+        width: 380px;
+        height: 532px;
+        overflow: hidden;
+        border: 6px solid var(--ink);
+        outline: 6px solid var(--paper);
+        outline-offset: -12px;
+        border-radius: 6px;
+        /* Not box-shadow, which leaves a hairline between a tilted box and its shadow. */
+        filter: drop-shadow(12px 12px 0 var(--ink));
+        rotate: 2deg;
       }
 
-      #game {
+      /* gameplay.png is a 900x1600 capture of the cel look (also the README's screenshot). The card shows
+         it from just under the HUD to just under the ship. */
+      .screen img {
         display: block;
-        width: 360px;
-        height: 540px;
-        image-rendering: pixelated;
-        border-radius: 12px;
+        width: 380px;
+        margin-top: -116px;
       }
     </style>
   </head>
   <body>
     <div class="card">
-      <canvas id="stars" width="300" height="158"></canvas>
       <div class="copy">
         <h1 class="logo">HIVE<span>BREAK</span></h1>
-        <p class="tagline">Break the alien hive, one wave at a time.</p>
+        <p class="tagline">Break the alien hive, one wave at a time!</p>
         <div class="chips">
-          <span class="chip">Pixel art</span>
           <span class="chip">Pick an upgrade every wave</span>
           <span class="chip">Touch · pad · keys</span>
         </div>
         <div class="url">hivebreak.folkes.dev</div>
       </div>
-      <div class="screen"><canvas id="game" width="180" height="270"></canvas></div>
+      <div class="screen"><img src="gameplay.png" alt="" /></div>
     </div>
-    <script>
-      // Background stars at a quarter of the card's resolution, so each is a chunky pixel.
-      const stars = document.getElementById('stars').getContext('2d');
-      let seed = 11;
-      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 140; i++) {
-        stars.fillStyle = rnd() < 0.15 ? '#ffffff' : rnd() < 0.5 ? '#8f86c9' : '#463e7a';
-        stars.fillRect(Math.floor(rnd() * 300), Math.floor(rnd() * 158), 1, 1);
-      }
-
-      // gameplay.png is a 1000x1800 capture of the game at 5 screen pixels per art pixel, with the
-      // playfield starting 50 px from the left. Sampling it back down to 180x320 recovers the
-      // exact art pixels; the card then shows rows 36-306 at 2x.
-      const img = new Image();
-      img.onload = () => {
-        const art = document.createElement('canvas');
-        art.width = 180;
-        art.height = 320;
-        const a = art.getContext('2d');
-        a.imageSmoothingEnabled = false;
-        a.drawImage(img, 50, 0, 900, 1600, 0, 0, 180, 320);
-        const g = document.getElementById('game').getContext('2d');
-        g.imageSmoothingEnabled = false;
-        g.drawImage(art, 0, 36, 180, 270, 0, 0, 180, 270);
-        document.body.dataset.ready = 'yes';
-      };
-      img.src = 'gameplay.png';
-    </script>
   </body>
 </html>
