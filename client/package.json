@@ -19,6 +19,7 @@
     "cli": "vite build --config vite.cli.config.ts --logLevel warn && node dist-cli/hivebreak.mjs"
   },
   "dependencies": {
+    "@fontsource/bangers": "^5.3.1",
     "@fontsource/silkscreen": "^5.3.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",

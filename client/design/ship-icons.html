@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Hivebreak cel ship icon</title>
+    <!-- Source for client/public/ships/cel/<ship>.png (192x192, transparent): one ship, from ?ship=, drawn
+         with the game's own cel materials. Regenerate with design/ship-icons.sh, which reads the PNG out of
+         the image's data URL. -->
+  </head>
+  <body>
+    <script type="module">
+      import { Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three';
+      import { ModelKit, shipModelName } from '../src/render/models.ts';
+
+      const SIZE = 192;
+      // Every ship at one scale, so their relative sizes match the game: the tallest is 23 units, plus its ink line.
+      const UNITS = 27;
+
+      const kit = new ModelKit();
+      await kit.load('/', 'cel');
+      const ship = kit.create(shipModelName(new URLSearchParams(location.search).get('ship')));
+      const scene = new Scene();
+      // As the view lights sector 1.
+      const sun = new DirectionalLight(0xffffff, 3.8);
+      sun.position.set(-2, 3, 4);
+      scene.add(ship.holder, new HemisphereLight(0x9ab8ff, 0x2a1a48, 0.75), sun);
+      const centre = new Box3().setFromObject(ship.holder).getCenter(new Vector3());
+      const camera = new OrthographicCamera(-UNITS / 2, UNITS / 2, UNITS / 2, -UNITS / 2, 0.1, 200);
+      camera.position.set(centre.x, centre.y, 100);
+      const renderer = new WebGLRenderer({ alpha: true, antialias: true });
+      renderer.setSize(SIZE, SIZE);
+      renderer.render(scene, camera);
+      // Read straight after drawing, while the canvas still holds the frame.
+      const icon = document.createElement('img');
+      icon.src = renderer.domElement.toDataURL('image/png');
+      document.body.append(icon);
+    </script>
+  </body>
+</html>

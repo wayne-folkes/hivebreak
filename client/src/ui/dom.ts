@@ -11,7 +11,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, className: stri
   return node;
 }
 
-/** A ship's 32x32 icon (CSS shows it at 3x, unsmoothed). If the file is missing it is hidden but keeps its space. */
+/** A ship's icon in the art style showing (CSS sizes it). If the file is missing it is hidden but keeps its space. */
 export function shipIcon(id: ShipId, className = 'ship-icon'): HTMLImageElement {
   const img = h('img', className);
   img.alt = '';
@@ -19,7 +19,7 @@ export function shipIcon(id: ShipId, className = 'ship-icon'): HTMLImageElement 
   img.height = 32;
   img.draggable = false;
   img.addEventListener('error', () => img.classList.add('is-missing'));
-  img.src = shipIconUrl(id);
+  img.src = shipIconUrl(id, document.documentElement.dataset.art === 'cel' ? 'cel' : 'pixel');
   return img;
 }
 

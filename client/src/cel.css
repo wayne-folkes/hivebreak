@@ -1,0 +1,681 @@
+/*
+ * The cel-shaded look's menus and HUD: a printed comic. Cards are cream paper with heavy ink borders
+ * and hard offset shadows, lettering is Bangers with an ink outline, prompts are yellow caption boxes
+ * and the wave banners are sound effects. Everything here is under [data-art='cel'] and only restyles
+ * what style.css lays out, so the pixel art keeps its own look.
+ */
+[data-art='cel'] {
+  --font-display: 'Bangers', 'Comic Sans MS', system-ui, sans-serif;
+  --cel-ink: #140b1e;
+  --cel-paper: #fff4d8;
+  --cel-white: #fffdf6;
+  --cel-yellow: #ffd23c;
+  --cel-pink: #ff5fcf;
+  --cel-cyan: #4ff0ff;
+  /* An ink line right round the letters, with a hard drop to the lower right. */
+  --cel-outline:
+    -2px -1px 0 var(--cel-ink), 2px -1px 0 var(--cel-ink), -2px 1px 0 var(--cel-ink), 2px 1px 0 var(--cel-ink),
+    -1px -2px 0 var(--cel-ink), 1px -2px 0 var(--cel-ink), -1px 2px 0 var(--cel-ink), 1px 2px 0 var(--cel-ink),
+    3px 3px 0 var(--cel-ink);
+  --bg: #0f0926;
+}
+
+/* The page round the field, where the window is wider or taller than it: dark, faintly dotted. */
+[data-art='cel'] body {
+  background: radial-gradient(circle, #1f1444 28%, transparent 32%) 0 0 / 12px 12px var(--bg);
+}
+
+/* Drawn at full resolution, so no pixel snapping, and framed like a comic panel. */
+[data-art='cel'] #app canvas {
+  image-rendering: auto;
+  box-shadow:
+    0 0 0 3px var(--cel-ink),
+    0 0 0 6px var(--cel-paper);
+}
+
+/* Cards --------------------------------------------------------------------------------- */
+
+/* The menus' colours again, darkened where they are text so they read on paper. */
+[data-art='cel'] .menu {
+  --void: var(--cel-white);
+  --panel: var(--cel-paper);
+  --line: var(--cel-ink);
+  --ink: var(--cel-ink);
+  --muted: #584c70;
+  --hive: #bd0f7f;
+  --pilot: #00678a;
+  --warm: #a34100;
+  --danger: #c01c28;
+  --rare: #7a5400;
+  --scrim: rgb(15 9 38 / 0.66);
+  color-scheme: light;
+}
+
+[data-art='cel'] .panel {
+  padding: 22px;
+  border: 4px solid var(--cel-ink);
+  border-radius: 6px;
+  /* Halftone at the top, fading out into plain paper behind the text. */
+  background:
+    linear-gradient(to bottom, rgb(255 244 216 / 0.2), var(--cel-paper) 130px),
+    radial-gradient(circle, #ffc46b 30%, transparent 34%) 0 0 / 11px 11px var(--cel-paper);
+  box-shadow: 8px 8px 0 var(--cel-ink);
+}
+
+[data-art='cel'] .logo {
+  margin: 2px 0 0;
+  font-size: clamp(50px, 18vw, 74px);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  color: var(--cel-white);
+  text-shadow: var(--cel-outline), 6px 6px 0 var(--cel-ink);
+  rotate: -3deg;
+}
+
+[data-art='cel'] .logo span {
+  color: var(--cel-pink);
+  text-shadow: inherit;
+}
+
+[data-art='cel'] .tagline {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--cel-ink);
+}
+
+[data-art='cel'] .best {
+  font-size: 20px;
+}
+
+[data-art='cel'] .heading {
+  font-size: 32px;
+  line-height: 1;
+}
+
+[data-art='cel'] .heading-big {
+  font-size: clamp(44px, 14vw, 58px);
+  font-weight: 400;
+  text-shadow: var(--cel-outline);
+  rotate: -2deg;
+}
+
+[data-art='cel'] #over[data-outcome='won'] .heading {
+  color: var(--cel-cyan);
+}
+
+[data-art='cel'] #over[data-outcome='lost'] .heading {
+  color: var(--cel-pink);
+}
+
+[data-art='cel'] .subheading {
+  font-size: 20px;
+  letter-spacing: 0.06em;
+}
+
+[data-art='cel'] .btn-lock,
+[data-art='cel'] .record-date {
+  font-weight: 600;
+}
+
+[data-art='cel'] kbd {
+  border-color: var(--cel-ink);
+}
+
+/* Buttons: solid colour, ink edge, and a hard shadow the button presses down into. */
+[data-art='cel'] .btn {
+  border: 3px solid var(--cel-ink);
+  border-radius: 6px;
+  background: var(--cel-pink);
+  color: var(--cel-ink);
+  font-size: 22px;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  box-shadow: 4px 4px 0 var(--cel-ink);
+}
+
+[data-art='cel'] .btn-secondary {
+  background: var(--cel-white);
+}
+
+[data-art='cel'] .btn-danger {
+  background: #ff7a6b;
+}
+
+[data-art='cel'] .btn:not(:disabled):active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--cel-ink);
+}
+
+[data-art='cel'] .btn.is-locked {
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 1;
+}
+
+[data-art='cel'] :is(.btn, .tab, .pick-card, .slider, .code-field):focus-visible,
+[data-art='cel'] :is(.btn, .tab, .pick-card, .slider, .code-field).is-menu-focus {
+  outline: 4px solid #008fc2;
+  outline-offset: 2px;
+}
+
+[data-art='cel'] .btn-secondary:focus-visible,
+[data-art='cel'] .btn-secondary.is-menu-focus {
+  background: #c9f8ff;
+}
+
+/* Settings, records, unlocks */
+[data-art='cel'] .field-label {
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  color: var(--cel-ink);
+}
+
+[data-art='cel'] .field-value {
+  font-size: 20px;
+}
+
+[data-art='cel'] .slider {
+  accent-color: #e0389f;
+}
+
+[data-art='cel'] .keys dt {
+  font-size: 17px;
+  padding-top: 0;
+}
+
+[data-art='cel'] :is(.code-box, .unlock-row, .unlock-goal, .unlocked-item) {
+  border: 3px solid var(--cel-ink);
+  border-radius: 6px;
+}
+
+[data-art='cel'] .tab {
+  border: 3px solid var(--cel-ink);
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 18px;
+  letter-spacing: 0.05em;
+}
+
+[data-art='cel'] .tab[aria-selected='true'] {
+  background: var(--cel-yellow);
+  box-shadow: 3px 3px 0 var(--cel-ink);
+}
+
+[data-art='cel'] .records-list {
+  gap: 6px;
+  font-size: 17px;
+}
+
+/* Bangers is narrow for its size, so narrower columns: the larger type still fits a 320px phone. */
+[data-art='cel'] .record-row {
+  grid-template-columns: 0.8em 1fr 3.3em 1.3em 2em;
+  border: 2px solid var(--cel-ink);
+  border-radius: 5px;
+}
+
+[data-art='cel'] .record-row.is-rush {
+  grid-template-columns: 0.8em 1fr 2.6em 2em;
+}
+
+[data-art='cel'] .record-row.is-won {
+  background: #ffe9a0;
+}
+
+[data-art='cel'] .record-score {
+  font-size: 21px;
+}
+
+[data-art='cel'] .unlocks-count,
+[data-art='cel'] .unlock-bar-text {
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+[data-art='cel'] :is(.unlock-reward, .unlock-name) {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+[data-art='cel'] .unlock-row.is-locked .unlock-name,
+[data-art='cel'] .special-card.is-locked .pick-name,
+[data-art='cel'] .is-locked :is(.ship-info, .ship-stats) {
+  opacity: 0.7;
+}
+
+[data-art='cel'] .unlock-goal {
+  background: #ffe9a0;
+}
+
+[data-art='cel'] .unlock-row.is-open {
+  background: #d3f7ff;
+}
+
+[data-art='cel'] .unlock-bar {
+  height: 12px;
+  border: 2px solid var(--cel-ink);
+  border-radius: 3px;
+  background: var(--cel-white);
+}
+
+[data-art='cel'] .unlock-bar-fill {
+  background: #ff9a2e;
+}
+
+/* Pick cards: upgrades, ships and Specials */
+[data-art='cel'] .pick-ask {
+  margin-top: 4px;
+}
+
+[data-art='cel'] .pick-bonus {
+  font-size: 20px;
+}
+
+[data-art='cel'] .pick-card {
+  border: 3px solid var(--cel-ink);
+  border-radius: 6px;
+  box-shadow: 4px 4px 0 var(--cel-ink);
+}
+
+[data-art='cel'] .pick-card.is-menu-focus,
+[data-art='cel'] .pick-card:focus-visible {
+  background: #d3f7ff;
+}
+
+[data-art='cel'] .pick-card[data-rarity='rare'] {
+  background: var(--cel-yellow);
+}
+
+[data-art='cel'] .pick-card:disabled {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-art='cel'] .pick-name {
+  font-size: 24px;
+  line-height: 1;
+}
+
+[data-art='cel'] .pick-what {
+  color: #3c3152;
+}
+
+[data-art='cel'] .pick-meta {
+  align-items: center;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+[data-art='cel'] .pick-rarity {
+  padding: 1px 8px;
+  border: 2px solid var(--cel-ink);
+  border-radius: 4px;
+  background: var(--cel-white);
+  color: var(--cel-ink);
+}
+
+[data-art='cel'] .pick-rarity[data-rarity='uncommon'] {
+  background: #ffb35c;
+}
+
+[data-art='cel'] .pick-rarity[data-rarity='rare'] {
+  background: var(--cel-pink);
+}
+
+[data-art='cel'] .ship-icon {
+  image-rendering: auto;
+}
+
+[data-art='cel'] .stat-label {
+  font-size: 14px;
+  color: var(--cel-ink);
+}
+
+[data-art='cel'] .pips i {
+  width: 8px;
+  height: 12px;
+  border: 2px solid var(--cel-ink);
+  background: var(--cel-white);
+}
+
+[data-art='cel'] .pips i.on {
+  background: #14c4ea;
+}
+
+/* The unlock moment: a sunburst behind the card. */
+[data-art='cel'] #unlocked {
+  background: repeating-conic-gradient(from 5deg at 50% 45%, #ffd23c 0 10deg, #ffa62e 10deg 20deg);
+}
+
+[data-art='cel'] .unlocked-heading {
+  color: var(--cel-yellow);
+  text-shadow: var(--cel-outline);
+}
+
+[data-art='cel'] .unlocked-item {
+  box-shadow: 4px 4px 0 var(--cel-ink);
+}
+
+[data-art='cel'] .unlocked-kind {
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+[data-art='cel'] .unlocked-name {
+  font-size: 32px;
+  line-height: 1;
+}
+
+/* Game over and win */
+[data-art='cel'] .badge {
+  margin-top: 0;
+  padding: 3px 12px;
+  border: 3px solid var(--cel-ink);
+  border-radius: 5px;
+  background: var(--cel-yellow);
+  box-shadow: 3px 3px 0 var(--cel-ink);
+  color: var(--cel-ink);
+  font-size: 20px;
+  rotate: 2deg;
+}
+
+[data-art='cel'] .result-stats div {
+  border-bottom-width: 2px;
+}
+
+[data-art='cel'] .result-stats dt {
+  font-size: 18px;
+  letter-spacing: 0.06em;
+}
+
+[data-art='cel'] .result-stats dd {
+  font-size: 27px;
+  line-height: 1;
+}
+
+[data-art='cel'] .result-stats div:first-child dd {
+  font-size: 38px;
+}
+
+/* HUD ----------------------------------------------------------------------------------- */
+
+[data-art='cel'] .hud {
+  --muted: #ffe9a8;
+  --hive: #ff7fdc;
+  color: var(--cel-white);
+  text-shadow: var(--cel-outline);
+}
+
+[data-art='cel'] .hud-stat {
+  gap: 0;
+}
+
+[data-art='cel'] .hud-label {
+  font-size: 13px;
+  line-height: 1.15;
+  letter-spacing: 0.05em;
+}
+
+[data-art='cel'] .hud-value {
+  font-size: 23px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+[data-art='cel'] .hud-combo .hud-value {
+  font-size: 28px;
+}
+
+/* clip-path cuts the life ships out, so their ink line has to come from outside them. */
+[data-art='cel'] .hud-lives {
+  filter: drop-shadow(1.5px 0 0 var(--cel-ink)) drop-shadow(-1.5px 0 0 var(--cel-ink)) drop-shadow(0 1.5px 0 var(--cel-ink))
+    drop-shadow(0 -1.5px 0 var(--cel-ink));
+}
+
+[data-art='cel'] .hud-upgrade-list {
+  font-size: 15px;
+}
+
+[data-art='cel'] :is(.hud-mute, .touch-mini) {
+  border: 3px solid var(--cel-ink);
+  border-radius: 50%;
+  background: var(--cel-paper);
+  box-shadow: 2px 2px 0 var(--cel-ink);
+  color: var(--cel-ink);
+  text-shadow: none;
+}
+
+[data-art='cel'] .hud-mute:active,
+[data-art='cel'] .touch-mini.is-pressed {
+  background: var(--cel-pink);
+}
+
+[data-art='cel'] .hud-special-name {
+  font-size: 15px;
+  letter-spacing: 0.05em;
+}
+
+[data-art='cel'] .hud-special[data-state='ready'] .hud-special-name {
+  color: var(--cel-yellow);
+  text-shadow: var(--cel-outline);
+}
+
+[data-art='cel'] .hud-cells {
+  gap: 0;
+}
+
+[data-art='cel'] .hud-cells i {
+  width: 14px;
+  height: 11px;
+  margin-right: -2px;
+  border: 2px solid var(--cel-ink);
+  background: linear-gradient(90deg, var(--cel-cyan) var(--fill), #5a4c9c var(--fill));
+  box-shadow: none;
+}
+
+[data-art='cel'] .hud-special[data-state='ready'] .hud-cells {
+  filter: none;
+}
+
+[data-art='cel'] .hud-special[data-state='ready'] .hud-cells i {
+  background: var(--cel-yellow);
+}
+
+[data-art='cel'] .hud-hint {
+  font-size: 13px;
+}
+
+/* Chips, prompts and toasts are captions: solid colour, ink lettering, no outline. */
+[data-art='cel'] .hud-chip {
+  padding: 1px 6px;
+  border: 2px solid var(--cel-ink);
+  background: var(--chip);
+  color: var(--cel-ink);
+  font-size: 14px;
+  line-height: 1.2;
+  text-shadow: none;
+}
+
+[data-art='cel'] .hud-chip[data-kind='slow'] {
+  --chip: #b9a3ff;
+}
+
+[data-art='cel'] :is(.hud-prompt-text, .hud-toast-text) {
+  padding: 4px 12px;
+  border: 3px solid var(--cel-ink);
+  border-radius: 4px;
+  background: var(--cel-yellow);
+  box-shadow: 4px 4px 0 var(--cel-ink);
+  color: var(--cel-ink);
+  line-height: 1.1;
+  text-shadow: none;
+}
+
+[data-art='cel'] .hud-prompt-text {
+  font-size: clamp(15px, 4.4vw, 18px);
+}
+
+[data-art='cel'] .hud-toast-text {
+  font-size: clamp(22px, 7vw, 32px);
+  letter-spacing: 0.04em;
+  rotate: -2deg;
+}
+
+[data-art='cel'] .hud-toast-sub {
+  padding: 3px 10px;
+  border: 2px solid var(--cel-ink);
+  border-radius: 4px;
+  background: var(--cel-white);
+  color: var(--cel-ink);
+  font-weight: 600;
+  text-shadow: none;
+}
+
+[data-art='cel'] .hud-boss-name {
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: 0.05em;
+}
+
+[data-art='cel'] .hud-boss-phase {
+  font-size: 12px;
+  line-height: 1;
+}
+
+[data-art='cel'] .hud .hud-boss-bar {
+  height: 13px;
+  border: 3px solid var(--cel-ink);
+  border-radius: 3px;
+  background: var(--cel-white);
+}
+
+/* A lighter band along the top of the fill: two tones, like the ships. */
+[data-art='cel'] .hud-boss-fill {
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.45) 40%, transparent 40%);
+}
+
+/* Side panels: the same, larger. */
+[data-art='cel'] .hud[data-mode='side'] .hud-label {
+  font-size: 19px;
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-value {
+  font-size: clamp(30px, 3.2vw, 44px);
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-combo .hud-value {
+  font-size: clamp(38px, 4vw, 56px);
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-upgrade-list {
+  font-size: 18px;
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-special-name {
+  font-size: clamp(20px, 2.2vw, 28px);
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-cells i {
+  width: 22px;
+  height: 15px;
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-hint {
+  font-size: 16px;
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-chip {
+  font-size: 18px;
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-prompt-text {
+  font-size: clamp(17px, 1.6vw, 21px);
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-boss-name {
+  font-size: 22px;
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-boss-phase {
+  font-size: 20px;
+}
+
+[data-art='cel'] .hud[data-mode='side'] .hud-boss-bar {
+  height: 16px;
+}
+
+/* The Special button for the second thumb */
+[data-art='cel'] .touch-special {
+  border: 4px solid var(--cel-ink);
+  border-radius: 50%;
+  background: linear-gradient(to top, var(--cel-cyan) var(--charge), var(--cel-paper) var(--charge));
+  box-shadow: 0 0 0 3px var(--cel-paper);
+  color: var(--cel-ink);
+  font-size: 18px;
+  text-shadow: none;
+}
+
+[data-art='cel'] .touch-special[data-state='ready'] {
+  background: var(--cel-yellow);
+  font-size: 22px;
+}
+
+/* Wave banners: sound effects, tilted, with a second colour in the drop. */
+[data-art='cel'] :is(.banner-text, .sector-banner-title) {
+  font-size: calc(var(--banner-size, 40px) * 1.7);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--cel-yellow);
+  text-shadow: var(--cel-outline), 5px 6px 0 #f0389f, 7px 8px 0 var(--cel-ink);
+  rotate: -5deg;
+}
+
+[data-art='cel'] .sector-banner {
+  background: none;
+}
+
+[data-art='cel'] .sector-banner-sub {
+  padding: 3px 12px;
+  border: 3px solid var(--cel-ink);
+  border-radius: 4px;
+  background: var(--cel-white);
+  color: var(--cel-ink);
+  font-size: calc(var(--banner-size, 40px) * 0.5);
+  letter-spacing: 0.05em;
+  text-shadow: none;
+}
+
+[data-art='cel'] .sector-banner-wave {
+  color: var(--cel-white);
+  font-size: calc(var(--banner-size, 40px) * 0.5);
+  text-shadow: var(--cel-outline);
+}
+
+/* The pixel look's prompt and Special button pulse a glow; here they only pop and swell. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-art='cel'] .hud-prompt-text {
+    animation: cel-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  }
+
+  [data-art='cel'] .touch-special[data-state='ready']:not(.is-pressed) {
+    animation: cel-swell 0.7s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes cel-pop {
+  from {
+    transform: scale(0.4);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes cel-swell {
+  to {
+    transform: scale(1.08);
+  }
+}

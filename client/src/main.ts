@@ -1,6 +1,7 @@
 import { inject, pageview } from '@vercel/analytics';
 import { injectSpeedInsights } from '@vercel/speed-insights';
 import './style.css';
+import './cel.css';
 import { autopilot } from './app/autopilot';
 import { duckFor, musicState, stingerFor } from './app/director';
 import type { Mode } from './app/director';
