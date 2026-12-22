@@ -1,7 +1,7 @@
 import { Color, Scene } from 'three';
 import type { Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Effects, REINFORCE_SPARK } from './effects';
+import { BOSS_DEATH_SECONDS, Effects, REINFORCE_SPARK } from './effects';
 
 function visibleCount(scene: Scene): number {
   let n = 0;
@@ -251,5 +251,18 @@ describe('Effects', () => {
     expect(scene.children[0].children.length).toBe(meshes);
     fx.update(2);
     expect(visibleCount(scene)).toBe(0);
+  });
+
+  it("reports a boss's death bursts as they go off, the big one last", () => {
+    const fx = new Effects(new Scene());
+    const seen: { t: number; big: boolean }[] = [];
+    let t = 0;
+    fx.onDeathBurst = (_x, _y, big) => seen.push({ t, big });
+    fx.bigExplosion(0, 80, 40);
+    for (; t < BOSS_DEATH_SECONDS + 0.5; t += 1 / 60) fx.update(1 / 60);
+    expect(seen).toHaveLength(17);
+    expect(seen.filter((b) => b.big)).toHaveLength(1);
+    expect(seen[16].big).toBe(true);
+    expect(seen[16].t).toBeCloseTo(BOSS_DEATH_SECONDS, 1);
   });
 });

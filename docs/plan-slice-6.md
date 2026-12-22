@@ -14,7 +14,7 @@ Decided with you on 2026-12-15:
   between Cel-shaded and Pixel art, saved with the other settings. It applies at once, mid-run too.
 - **A fresh branch from main**, carrying over only the cel parts of the concept.
 
-It ships as **four releases**:
+It ships as **five releases**:
 
 - **6a, the look:** the art-style setting and live switch; the full-resolution cel renderer (two-
   step toon ramp, heavier ink outlines, a halftone ink pass); a halftone sky with posterised clouds
@@ -25,9 +25,11 @@ It ships as **four releases**:
   over the sky.
 - **6a.2, comic menus and HUD:** cream paper cards with ink borders, Bangers lettering, caption-box
   prompts, sound-effect wave banners and cel ship icons.
-- **6b, effects and polish:** bigger comic bursts for boss parts and boss kills, ink speed lines on
-  the Wyrm's dives, outline weight tuned per model, and a phone
-  performance pass (dropping the multisampling or the pixel ratio when frames run slow).
+- **6a.3, boss effects:** boss-coloured bursts and sound-effect lettering when a boss part breaks; a
+  boss's death ends in one big blast with focus lines and a KA-BOOM!, and the next card waits for
+  it; speed lines on the Wyrm's dives.
+- **6b, polish:** outline weight tuned per model, and a phone performance pass (dropping the
+  multisampling or the pixel ratio when frames run slow).
 
 Not in this slice: the other concept styles; new models.
 
@@ -38,8 +40,8 @@ Not in this slice: the other concept styles; new models.
   unchanged; each sector has its own cel sky; bunkers read as inked shapes and still show damage
   cell by cell.
 - 6a.2: every menu and the HUD match the look, and still fit a 320px-wide phone.
-- 6b: boss hits and kills read as comic panels; cel holds a steady frame
-  rate on a mid-range phone.
+- 6a.3: boss hits and kills read as comic panels, and a boss's death is seen before the next card.
+- 6b: cel holds a steady frame rate on a mid-range phone.
 - Both: tests, typecheck and build pass; CI is green.
 
 ## How it works
@@ -65,3 +67,7 @@ Not in this slice: the other concept styles; new models.
 - Menus and HUD: `src/cel.css`, loaded after `style.css` and all under `[data-art='cel']` (set on the
   page's root element with the style), so it switches with the canvas and the pixel art's CSS is
   untouched. The ship icons are drawn from the game's models by `client/design/ship-icons.sh`.
+- Boss effects: `render/comic.ts` (lettering, focus lines, speed lines) and a second, rimmed set of
+  starbursts in `cel.ts`. `Effects` reports each burst of a boss's death as it goes off, so the
+  comic bursts keep its timing. `main.ts` holds the upgrade or result card until the blast has
+  played (`BOSS_FINALE`), in both styles; only the phase clock runs meanwhile.
