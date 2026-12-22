@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -169,6 +170,8 @@ export class Starfield {
       this.pointsMaterial.map = starDot();
       this.pointsMaterial.alphaTest = 0.2;
       this.pointsMaterial.transparent = true;
+      // Added to the sky, so the dimmest stars never come out darker than the brighter cel clouds.
+      this.pointsMaterial.blending = AdditiveBlending;
     }
     this.setSector(0);
     this.update(0);

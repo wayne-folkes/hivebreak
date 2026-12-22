@@ -5,6 +5,7 @@ import { ACID_RAIN_SECONDS, MAX_ACID } from '../game/hazards';
 import { FIELD_HEIGHT } from '../game/playfield';
 import { SHIP_Y } from '../game/player';
 import type { AcidColumn, Bunker } from '../game/types';
+import type { ArtStyle } from './artstyle';
 import type { Effects } from './effects';
 import type { Model } from './models';
 
@@ -105,16 +106,16 @@ export function markerPixels(width: number, height: number, phase: number): Uint
   return data;
 }
 
-/** The guide's pixels: dotted dark-gold lines down both edges, `GUIDE_PERIOD` rows to a repeat. */
-export function guidePixels(width: number): Uint8Array {
+/** The guide's pixels: dotted lines (dark gold unless told otherwise) down both edges, `GUIDE_PERIOD` rows to a repeat. */
+export function guidePixels(width: number, hex = GOLD_DARK): Uint8Array {
   const data = new Uint8Array(width * GUIDE_PERIOD * 4);
   for (let y = 0; y < GUIDE_PERIOD; y++) {
     if (y % 4 > 1) continue;
     for (const x of [0, width - 1]) {
       const i = (y * width + x) * 4;
-      data[i] = (GOLD_DARK >> 16) & 255;
-      data[i + 1] = (GOLD_DARK >> 8) & 255;
-      data[i + 2] = GOLD_DARK & 255;
+      data[i] = (hex >> 16) & 255;
+      data[i + 1] = (hex >> 8) & 255;
+      data[i + 2] = hex & 255;
       data[i + 3] = 255;
     }
   }
@@ -192,11 +193,13 @@ export class AcidView {
     private readonly effects: Effects,
     makeDrop: () => Model,
     halfWidth: number,
+    style: ArtStyle = 'pixel',
   ) {
     this.width = Math.round(halfWidth * 2);
     const w = this.width;
     this.markerMaps = [texture(markerPixels(w, MARKER_HEIGHT, 0), w, MARKER_HEIGHT, false), texture(markerPixels(w, MARKER_HEIGHT, 2), w, MARKER_HEIGHT, false)];
-    this.guideMap = texture(guidePixels(w), w, GUIDE_PERIOD, true);
+    // Bright gold on the cel sky, where the dark gold would be lost.
+    this.guideMap = texture(guidePixels(w, style === 'cel' ? GOLD : GOLD_DARK), w, GUIDE_PERIOD, true);
     const edge = new MeshBasicMaterial({ color: ACID, depthTest: false, depthWrite: false });
     const edgeGeo = new BoxGeometry(1, 1, 1);
     const streakMaterial = new MeshBasicMaterial({ color: ACID });

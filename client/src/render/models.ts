@@ -112,12 +112,18 @@ const OUTLINE_COLOR = 0x07040f;
 /** The three light levels of the toon ramp, dark to bright. */
 const TOON_STEPS = [74, 158, 255];
 /** Cel-shaded: a heavier ink line, nearly black. */
-const CEL_OUTLINE_THICKNESS = 1;
+const CEL_OUTLINE_THICKNESS = 1.4;
 const CEL_OUTLINE_COLOR = 0x050308;
-/** Cel-shaded: two hard light levels, shadow and lit. */
-const CEL_STEPS = [110, 255];
+/**
+ * Cel-shaded: two hard light levels, shadow and lit. The ramp runs from facing away from the light to
+ * facing it, and only its last three eighths are lit: the light is on the camera's side, so a split
+ * halfway would leave nearly every face we can see lit, and no shadow side to read.
+ */
+const CEL_STEPS = [90, 90, 90, 90, 90, 255, 255, 255];
+/** Cel-shaded: the ink line round a shot, thinner because shots are small. */
+const CEL_SHOT_OUTLINE_THICKNESS = 0.8;
 /** Cel-shaded: how much more saturated the models' colours are than the pixel art's. */
-const CEL_SATURATION = 1.25;
+const CEL_SATURATION = 1.35;
 
 const outlineMaterial = new MeshBasicMaterial({ color: OUTLINE_COLOR, side: BackSide });
 const celOutlineMaterial = new MeshBasicMaterial({ color: CEL_OUTLINE_COLOR, side: BackSide });
@@ -194,6 +200,8 @@ function outlineGeometry(source: BufferGeometry, thickness: number): BufferGeome
 /** Swaps a model's Blender materials for toon / unlit ones by role and adds outlines. */
 function stylize(root: Object3D, style: ArtStyle): void {
   const cel = style === 'cel';
+  // Shots glow, but the cel skies are bright enough to lose them in, so they are inked all the same.
+  const shot = cel && root.name.startsWith('shot_');
   const ramp = cel ? celGradientMap : gradientMap;
   const own = (colour: Color): Color => (cel ? saturate(colour, CEL_SATURATION) : colour.clone());
   const meshes: Mesh[] = [];
@@ -223,9 +231,9 @@ function stylize(root: Object3D, style: ArtStyle): void {
         make(warpColor(base, new Color())),
       ]);
     }
-    if (!glows) {
+    if (!glows || shot) {
       const outline = cel
-        ? new Mesh(outlineGeometry(mesh.geometry, CEL_OUTLINE_THICKNESS), celOutlineMaterial)
+        ? new Mesh(outlineGeometry(mesh.geometry, shot ? CEL_SHOT_OUTLINE_THICKNESS : CEL_OUTLINE_THICKNESS), celOutlineMaterial)
         : new Mesh(outlineGeometry(mesh.geometry, OUTLINE_THICKNESS), outlineMaterial);
       outline.name = 'outline';
       mesh.add(outline);
